@@ -1,4 +1,4 @@
-[LocDex home](../README.md) · [Screenshot tour](SCREENSHOTS.md) · [Technical guide](ARCHITECTURE.md) · [Windows computer use](../COMPUTER-USE.md)
+[LocDex home](../README.md) · [Screenshot tour](SCREENSHOTS.md) · [Technical guide](ARCHITECTURE.md) · [Windows computer use](COMPUTER-USE.md)
 
 # Using LocDex
 
@@ -125,7 +125,7 @@ Project access applies to the current Code chat. Leaving the chat resets elevate
 
 Enable **Web research** under **Settings → Permissions**. A capable model can search the web, search for images and read HTTPS pages. A first lookup can stay in the background. For follow-up research choose **Ask**, **Background** or **Show tabs**. Review sources in the workspace. Sign-in, consent and submission stay with you. Search providers and websites receive network requests.
 
-The browser automation preference is separate. The built-in research tools cover search and page reading. For interaction with open Windows apps, see [computer use](../COMPUTER-USE.md).
+The browser automation preference is separate. The built-in research tools cover search and page reading. For interaction with open Windows apps, see [computer use](COMPUTER-USE.md).
 
 In Code, approve desktop access for one reply to let a capable model inspect windows and accessibility controls, invoke buttons, enter text, click, drag or scroll. Vision models can inspect a window screenshot. A separate pointer and edge highlight show activity. **Esc** cancels further work when the shortcut is available. It cannot reverse completed actions. Approval covers all open applications during that reply. Keyboard focus and application support affect what works.
 

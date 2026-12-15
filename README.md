@@ -81,10 +81,12 @@ SHA-256 checks file integrity. It cannot authenticate the publisher if both file
 
 ## Before you grant access
 
-Local inference keeps the model request on your PC when you use a local backend. **Web searches, website visits, remote Git and GitHub actions, downloads and update checks use the network.** Commands, Git hooks and approved desktop actions can change files or send data. Review the [permission modes](docs/FEATURES.md#permissions) and [computer-use guide](COMPUTER-USE.md) before enabling tools.
+Local inference keeps the model request on your PC when you use a local backend. **Web searches, website visits, remote Git and GitHub actions, downloads and update checks use the network.** Commands, Git hooks and approved desktop actions can change files or send data. Review the [permission modes](docs/FEATURES.md#permissions) and [computer-use guide](docs/COMPUTER-USE.md) before enabling tools.
 
 Workspace files and backups can contain private conversations, source material and attachments. Backups are unencrypted. When [reporting an issue](https://github.com/mcaoestudios/LocDex/issues), include the LocDex version, backend, Windows version and steps to reproduce. Remove personal paths, credentials, transcripts and screenshots of private work.
 
 ## For developers
 
-Read the [architecture, voice models and build instructions](docs/ARCHITECTURE.md) or review the [speech component notices](VoiceNotices.txt). LocDex is an independent Windows project. It does not require a cloud AI account, train models or provide a hosted inference service.
+Browse the [application source](src), [tests](tests), [build scripts](scripts) and [installer](installer). The [contributing guide](.github/CONTRIBUTING.md) explains where each feature lives and how to run the checks.
+
+Read the [architecture, voice models and build instructions](docs/ARCHITECTURE.md) or review the [speech component notices](docs/VoiceNotices.txt). LocDex is an independent Windows project. It does not require a cloud AI account, train models or provide a hosted inference service.

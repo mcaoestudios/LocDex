@@ -100,8 +100,8 @@ public partial class Shell : Window
     public static int Main(string[] args)
     {
         var app = new Application();
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/Scrollbars.xaml",UriKind.Relative)});
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/PopupStyles.xaml",UriKind.Relative)});
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/Scrollbars.xaml",UriKind.Relative)});
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
 #if FLOW_TEST
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--engine-check"))return CheckEngines(app);

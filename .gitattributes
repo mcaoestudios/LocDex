@@ -1,0 +1,3 @@
+# Preserve upstream file hashes in Windows checkouts and published packages.
+/Assets/Kokoro/*.json -text
+/Assets/Kokoro/Apache-2.0.txt -text

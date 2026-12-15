@@ -1,5 +1,6 @@
-#define ProductVersion GetVersionNumbersString("bin\public\LocDex.exe")
+#define ProductVersion GetVersionNumbersString(SourcePath + "\..\bin\public\LocDex.exe")
 [Setup]
+SourceDir=..
 AppId=LocDex.Windows.Desktop
 AppName=LocDex
 AppVersion={#ProductVersion}

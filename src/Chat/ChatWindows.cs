@@ -17,7 +17,7 @@ public partial class Shell
         var panel=new DockPanel {Margin=new(20)};
         var window=new Window {Title=chat.Title,Width=740,Height=680,MinWidth=380,MinHeight=320,
             Background=Paint("#181818"),Foreground=Paint("#EEE"),Content=panel,WindowStartupLocation=WindowStartupLocation.CenterScreen};
-        window.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/DialogControls.xaml",UriKind.Relative)});
+        window.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/DialogControls.xaml",UriKind.Relative)});
         var bottom=new StackPanel();
         DockPanel.SetDock(bottom,Dock.Bottom);
         panel.Children.Add(bottom);

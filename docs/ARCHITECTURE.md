@@ -1,4 +1,4 @@
-[LocDex home](../README.md) · [Feature guide](FEATURES.md) · [Speech notices](../VoiceNotices.txt)
+[LocDex home](../README.md) · [Feature guide](FEATURES.md) · [Speech notices](VoiceNotices.txt)
 
 # How LocDex works
 
@@ -60,7 +60,7 @@ These are uncompressed file sizes from the v0.22.0 source tree. The installer co
 | `model_quantized.onnx` | 88.1 MiB | Shared Kokoro speech model |
 | Eight voice style files | 4.0 MiB total | Individual voices using the shared model |
 
-Pronunciation dictionaries, preview clips, native libraries and the .NET runtime take additional space. Your chat model is separate. See the [voice notices](../VoiceNotices.txt) and [Kokoro source and hash list](../Assets/Kokoro/SHA256.txt).
+Pronunciation dictionaries, preview clips, native libraries and the .NET runtime take additional space. Your chat model is separate. See the [voice notices](VoiceNotices.txt) and [Kokoro source and hash list](../Assets/Kokoro/SHA256.txt).
 
 ## Connecting a backend
 
@@ -101,28 +101,29 @@ The client uses `/health` for readiness, `/v1/chat/completions` for streaming re
 | Restored workspace | A separate directory under `%LOCALAPPDATA%\LocDex\Workspaces`. Restart when ready to switch. |
 | Code tools | Windows PowerShell with an optional standalone Codex sandbox runtime using Windows MXC. The installer offers a separate download. This does not require a GPT subscription. Full access runs with your Windows account's privileges. |
 | Research | Microsoft Edge WebView2 with a private research profile. Requested queries, URLs and loaded resources can reach external services. |
-| Desktop control | Windows accessibility APIs, targeted window messages, keyboard input and Windows Graphics Capture. See [scope and limitations](../COMPUTER-USE.md). |
+| Desktop control | Windows accessibility APIs, targeted window messages, keyboard input and Windows Graphics Capture. See [scope and limitations](COMPUTER-USE.md). |
 | Updates | Optional GitHub release checks. Downloads require approval. LocDex checks the published SHA-256 digest and installer version before offering to open the download folder. It does not run the installer automatically. |
 
 ## Source map
 
 | Area | Start reading here |
 | --- | --- |
-| Window, navigation and settings | [Shell.xaml](../Shell.xaml), [Shell.xaml.cs](../Shell.xaml.cs), [Settings.cs](../Settings.cs) |
-| Server discovery and process ownership | [EngineSetup.cs](../EngineSetup.cs), [Engines.cs](../Engines.cs), [EngineRecovery.cs](../EngineRecovery.cs), [ModelLocations.cs](../ModelLocations.cs) |
-| Inference and context | [Basalt.cs](../Basalt.cs) contains the shared backend client. [Inference.cs](../Inference.cs) coordinates requests. [ContextMemory.cs](../ContextMemory.cs) manages input budgets. |
-| Microphone and playback | [Voice.cs](../Voice.cs), [WhisperInput.cs](../WhisperInput.cs), [SpeechCleaner.cs](../SpeechCleaner.cs), [WindowsSpeech.cs](../WindowsSpeech.cs), [Kokoro.cs](../Kokoro.cs) |
-| History and memory | [ArchiveStore.cs](../ArchiveStore.cs), [HistorySync.cs](../HistorySync.cs), [MigrationPolicy.cs](../MigrationPolicy.cs), [SharedHistory.cs](../SharedHistory.cs), [WorkspaceBackup.cs](../WorkspaceBackup.cs) |
-| Tools and permissions | [ProjectTools.cs](../ProjectTools.cs), [CommandRunner.cs](../CommandRunner.cs), [Specialists.cs](../Specialists.cs), [ComputerUse.cs](../ComputerUse.cs), [ResearchView.cs](../ResearchView.cs) |
-| Monitoring and updates | [MonitorReader.cs](../MonitorReader.cs), [PcSetup.cs](../PcSetup.cs), [LocalUpdates.cs](../LocalUpdates.cs), [ReleaseFiles.cs](../ReleaseFiles.cs) |
-| Dependencies and packaging | [LocDex.csproj](../LocDex.csproj), [LocDex.iss](../LocDex.iss), [Build-Release.ps1](../Build-Release.ps1) |
+| Window, navigation and settings | [Shell.xaml](../src/UI/Shell.xaml), [Shell.xaml.cs](../src/UI/Shell.xaml.cs), [Settings.cs](../src/Settings/Settings.cs) |
+| Server discovery and process ownership | [EngineSetup.cs](../src/AI/EngineSetup.cs), [Engines.cs](../src/AI/Engines.cs), [EngineRecovery.cs](../src/AI/EngineRecovery.cs), [ModelLocations.cs](../src/AI/ModelLocations.cs) |
+| Inference and context | [Basalt.cs](../src/AI/Basalt.cs) contains the shared backend client. [Inference.cs](../src/AI/Inference.cs) coordinates requests. [ContextMemory.cs](../src/Memory/ContextMemory.cs) manages input budgets. |
+| Microphone and playback | [Voice.cs](../src/Voice/Voice.cs), [WhisperInput.cs](../src/Voice/WhisperInput.cs), [SpeechCleaner.cs](../src/Voice/SpeechCleaner.cs), [WindowsSpeech.cs](../src/Voice/WindowsSpeech.cs), [Kokoro.cs](../src/Voice/Kokoro.cs) |
+| History and memory | [ArchiveStore.cs](../src/History/ArchiveStore.cs), [HistorySync.cs](../src/History/HistorySync.cs), [MigrationPolicy.cs](../src/Permissions/MigrationPolicy.cs), [SharedHistory.cs](../src/Memory/SharedHistory.cs), [WorkspaceBackup.cs](../src/Projects/WorkspaceBackup.cs) |
+| Tools and permissions | [ProjectTools.cs](../src/Projects/ProjectTools.cs), [CommandRunner.cs](../src/Permissions/CommandRunner.cs), [Specialists.cs](../src/AI/Specialists.cs), [ComputerUse.cs](../src/ComputerUse/ComputerUse.cs), [ResearchView.cs](../src/Research/ResearchView.cs) |
+| Git and GitHub | [GitPanel.cs](../src/Git/GitPanel.cs), [GitClient.cs](../src/Git/GitClient.cs), [GitHubClient.cs](../src/Git/GitHubClient.cs) |
+| Monitoring and updates | [MonitorReader.cs](../src/Monitoring/MonitorReader.cs), [PcSetup.cs](../src/Settings/PcSetup.cs), [LocalUpdates.cs](../src/Updates/LocalUpdates.cs), [ReleaseFiles.cs](../src/Updates/ReleaseFiles.cs) |
+| Dependencies and packaging | [LocDex.csproj](../LocDex.csproj), [LocDex.iss](../installer/LocDex.iss), [Build-Release.ps1](../scripts/Build-Release.ps1) |
 
 ## Build from source
 
 Use a clean checkout on Windows x64 with the .NET 10 SDK and Inno Setup 6. The release script checks for stale publish output, builds the application, runs the self-check, compiles setup and generates the checksum.
 
 ```powershell
-.\Build-Release.ps1
+.\scripts\Build-Release.ps1
 ```
 
 The outputs are `installer\LocDex-Setup-x64.exe` and `installer\LocDex-Setup-x64.exe.sha256`. For an application-only build and self-check, run the following in a separate clean checkout.

@@ -3,7 +3,8 @@ obj/
 dist/
 .vs/
 *.user
-installer/
+/installer/*
+!/installer/LocDex.iss
 *.pdb
 *.log
 *.sqlite*
@@ -17,6 +18,12 @@ LocDex.*.txt
 History/
 Memory/
 Engines/
+!/src/History/
+!/src/Memory/
+/src/History/*
+/src/Memory/*
+!/src/History/*.cs
+!/src/Memory/*.cs
 BASALT.md
 BUTTON-COMPARISON.md
 FLOW-CHECKS.md

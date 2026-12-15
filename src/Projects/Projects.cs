@@ -14,7 +14,7 @@ public partial class Shell
     internal static void StyleDialog(Window dialog,Panel body)
     {
         dialog.Resources.MergedDictionaries.Add(new ResourceDictionary {
-            Source=new Uri("/LocDex;component/DialogControls.xaml", UriKind.Relative)
+            Source=new Uri("/LocDex;component/src/UI/DialogControls.xaml", UriKind.Relative)
         });
         dialog.FontFamily=new("Segoe UI");
         dialog.FontSize=14;

@@ -19,7 +19,7 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <None Update="Assets\favicon.ico" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="Install-Sandbox.ps1" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="scripts\Install-Sandbox.ps1" TargetPath="Install-Sandbox.ps1" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" GeneratePathProperty="true" ExcludeAssets="all" />
     <None Include="$(PkgYellowDogMan_RRNoise_NET)/runtimes/win-x64/native/rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" />
@@ -27,7 +27,8 @@
     <PackageReference Include="Whisper.net" Version="1.9.1" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" GeneratePathProperty="true" ExcludeAssets="all" />
     <None Include="$(PkgWhisper_net_Runtime)/build/win-x64/*.dll" Link="runtimes/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Assets/ggml-base.en-q5_1.bin;VoiceNotices.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets/ggml-base.en-q5_1.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="docs\VoiceNotices.txt" TargetPath="VoiceNotices.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="VerifySpeechAssets" BeforeTargets="BeforeBuild">
     <GetFileHash Files="Assets/ggml-base.en-q5_1.bin" Algorithm="SHA256">
