@@ -54,7 +54,13 @@ internal sealed class ProjectTools
     internal bool Vision {get;set;}
     internal byte[]? TakeImage()=>computer.TakeImage();
     readonly string root;
-    readonly string intent;
+    string intent;
+    internal Action<string>? OnSteer;
+    internal void Steer(string instruction)
+    {
+        intent=instruction;
+        OnSteer?.Invoke(instruction);
+    }
     readonly Func<Request,Task<Grant>> authorize;
     internal readonly List<string> Events=[];
     internal bool Blocked {get;private set;}
@@ -374,6 +380,8 @@ public partial class Shell
                 return Mode()>=0?grant:ProjectTools.Grant.Denied;
             });
         }) {
+            // A new instruction needs a fresh desktop grant and its own approval context.
+            OnSteer=instruction=>{intent=instruction;computerAllowed=false;},
             ResearchOnly=general,
             Browser=library.AllowResearchRequests?(tool,value,token)=>Dispatcher.InvokeAsync(()=>
                 Browse(chat,tool,value,token)).Task.Unwrap():null

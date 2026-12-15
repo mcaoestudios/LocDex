@@ -14,6 +14,8 @@ public partial class Shell
         public readonly List<Turn> Turns=turns;
         public readonly string Model=model;
         public readonly CancellationTokenSource Cancel=cancel;
+        public Steering? Steering;
+        public Func<Turn,string?>? Redirect;
         public readonly Stopwatch Clock=Stopwatch.StartNew();
         public readonly TextBox Reply=ChatMessage("");
         public WorkPanel? Work;

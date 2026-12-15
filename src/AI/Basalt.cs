@@ -149,7 +149,7 @@ internal static partial class Basalt
         catch(Exception) when(!ct.IsCancellationRequested){return false;}
     }
 
-    public static async Task<TokenStats?> Chat(string model,Turn[] turns,string root,bool allowFiles,Action<string> delta,CancellationToken ct,Action<string>? thinking=null,ProjectTools? tools=null,string memory="",Action<int>? compacted=null,Action<bool>? busy=null,string shared="",bool summarise=false,Action? summarised=null)
+    public static async Task<TokenStats?> Chat(string model,Turn[] turns,string root,bool allowFiles,Action<string> delta,CancellationToken ct,Action<string>? thinking=null,ProjectTools? tools=null,string memory="",Action<int>? compacted=null,Action<bool>? busy=null,string shared="",bool summarise=false,Action? summarised=null,Steering? steering=null)
     {
         var h=await Health(ct);
         if(!h.Loaded || h.Name!=model)throw new InvalidDataException("The shared model changed. Refresh the server and retry.");
@@ -165,19 +165,35 @@ internal static partial class Basalt
         var history=(await Messages(input,root,allowFiles,h.Images,ct)).ToList();
         if(tools!=null)tools.Vision=h.Images;
         var available=tools?.AvailableTools;
-        for(int round=0;;round++)
+        for(int round=0;;)
         {
+            ct.ThrowIfCancellationRequested();
+            using var stream=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if(steering?.Begin(stream) is {Length:>0} redirects){
+                tools?.Steer(redirects[^1].Text);
+                history.AddRange(await Messages(redirects,root,allowFiles,h.Images,ct));
+            }
             bool regular=tools!=null && round<4 && tools.Events.Count<6;
             bool desktopOnly=!regular && tools?.ComputerActive==true && tools.Events.Count<16;
             bool enabled=regular || desktopOnly;
             var calls=new SortedDictionary<int,Call>();
             var text=new StringBuilder();
-            void Receive(string part){text.Append(part);delta(part);}
+            void Receive(string part){if(!stream.IsCancellationRequested){text.Append(part);delta(part);}}
             object payload=enabled
                 ? new {model,messages=history,tools=desktopOnly?ProjectTools.ComputerOnly:available,stream=true,stream_options=new {include_usage=true}}
                 : new {model,messages=history,stream=true,stream_options=new {include_usage=true}};
-            var stats=await Stream(payload,h.Context,Receive,ct,thinking,enabled?calls:null,busy);
+            TokenStats? stats=null;
+            try{stats=await Stream(payload,h.Context,Receive,stream.Token,thinking,enabled?calls:null,busy);}
+            catch(Exception ex) when(stream.IsCancellationRequested && !ct.IsCancellationRequested &&
+                ex is OperationCanceledException or IOException or HttpRequestException or ObjectDisposedException){}
+            ct.ThrowIfCancellationRequested();
+            if(steering?.End(calls.Count==0)==true){
+                busy?.Invoke(false);
+                if(text.Length>0)history.Add(new {role="assistant",content=text.ToString()});
+                continue;
+            }
             if(calls.Count==0)return stats;
+            round++;
             if(tools==null || (desktopOnly ? calls.Count!=1 || calls.Values.First().Name!="computer_use" : tools.Events.Count+calls.Count>6)
                 || calls.Values.Any(c=>c.Id.Length==0 || c.Name.Length==0)
                 || calls.Values.Select(c=>c.Id).Distinct().Count()!=calls.Count)throw new InvalidDataException("Invalid or excessive tool requests.");
@@ -187,7 +203,7 @@ internal static partial class Basalt
             byte[]? screenshot=null;
             foreach(var c in calls.Values)
             {
-                var result=await tools.Execute(c.Name,c.Args.ToString(),ct);
+                var result=steering?.Pending==true?"Skipped because the user redirected this task.":await tools.Execute(c.Name,c.Args.ToString(),ct);
                 history.Add(new {role="tool",tool_call_id=c.Id,content=result});
                 if(tools.Blocked)throw new InvalidDataException(result);
                 screenshot=tools.TakeImage()??screenshot;

@@ -12,6 +12,10 @@ namespace LocDex;
 public record Turn(string Text, string[] Files, string? AttachmentId = null,string? Model=null,TokenStats? Stats=null,ReplyWork? Work=null);
 public record Chat(string Folder, List<Turn> Turns)
 {
+    public List<Turn> FollowUps {get;init;}=[];
+    // Never run restored or interrupted work without an explicit resume.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool QueuePaused {get;set;}=true;
     public string Folder { get; set; } = Folder;
     public Guid MemoryId {get;init;}=Guid.NewGuid();
     [System.Text.Json.Serialization.JsonIgnore]
@@ -60,6 +64,7 @@ public record Library(List<string> Projects, List<Chat> Chats)
     public bool Contrast { get; set; }
     public bool ShowBranch { get; set; }
     public bool CtrlMultiline {get;set;}
+    public string FollowUpAction {get;set;}="Ask every time";
     public bool CtrlEnter { get; set; }
     public bool Indicators { get; set; } = true;
     public bool ShowMenu { get; set; } = true;
@@ -105,6 +110,7 @@ public partial class Shell : Window
 #if FLOW_TEST
         if(args.Contains("--portability-check"))return CheckPortability();
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
+        if(args.Contains("--followup-check"))return CheckFollowUps(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
         if(args.Contains("--speech-check"))return CheckSpeech();
@@ -435,7 +441,8 @@ public partial class Shell : Window
     string SendLabel=>library.CtrlEnter?"Ctrl+Enter always":library.CtrlMultiline?"Ctrl+Enter for multiline prompts":"Enter";
     void Enter(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || Keyboard.Modifiers != (NeedsControl(Prompt.Text) ? ModifierKeys.Control : ModifierKeys.None)) return;
+        if(e.Key!=Key.Enter || FollowUpKey(e,MainComposer()))return;
+        if (Keyboard.Modifiers != (NeedsControl(Prompt.Text) ? ModifierKeys.Control : ModifierKeys.None)) return;
         e.Handled = true;
         if(Active(Current.Turns)==null)Submit(sender, e);
     }
@@ -452,7 +459,7 @@ public partial class Shell : Window
     async Task SubmitAsync(bool spoken=false)
     {
         if(!spoken && voiceChat!=null){StopVoice();return;}
-        if(Active(Current.Turns) is {} job){job.Stop();return;}
+        if(Active(Current.Turns) is {} job){SendOrStop(MainComposer(),job);return;}
         if(windowSends.Contains(Current))return;
         if (copying || connecting || !Send.IsEnabled) return;
         if(useBasalt && selected==null)

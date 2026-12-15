@@ -263,6 +263,7 @@
     </Border>
     <Border x:Name="Composer" CornerRadius="22" Background="#212121" BorderBrush="#383838" BorderThickness="1" Padding="9">
      <StackPanel>
+      <ScrollViewer MaxHeight="142" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="QueuedMessages"/></ScrollViewer>
       <ScrollViewer MaxHeight="94" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="Attachments"/></ScrollViewer>
       <DockPanel x:Name="VoiceBar" Visibility="Collapsed" Margin="6,0,3,4">
        <Button DockPanel.Dock="Right" x:Name="VoiceEnd" Content="End" Click="EndVoice" ToolTip="End voice session (Esc)"/>

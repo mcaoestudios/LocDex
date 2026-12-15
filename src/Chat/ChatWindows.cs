@@ -22,6 +22,8 @@ public partial class Shell
         DockPanel.SetDock(bottom,Dock.Bottom);
         panel.Children.Add(bottom);
         var status=new TextBlock {Foreground=Paint("#AAA"),TextWrapping=TextWrapping.Wrap,Margin=new(0,8,0,8)};
+        var queued=new StackPanel();
+        bottom.Children.Add(new ScrollViewer{Content=queued,MaxHeight=125,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var attachments=new WrapPanel();
         var prompt=new TextBox {TextWrapping=TextWrapping.Wrap,MinHeight=65,MaxHeight=160,AcceptsReturn=true,
             Background=Paint("#252525"),Padding=new(12),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,FontSize=15,ToolTip="Message"};
@@ -39,8 +41,12 @@ public partial class Shell
         view.Loaded+=(_,_)=>{view.ApplyTemplate();if(view.Template.FindName("PART_ContentHost",view) is ScrollViewer scroll)EnablePan(scroll);};
         var files=new List<string>();
         if(popoutDrafts.Remove(chat,out var draft)){prompt.Text=draft.text;files.AddRange(draft.files);}
+        var composer=new FollowComposer(new(chat),prompt,send,files,Chips);
+        void UpdateButton()=>send.Content=ShowStop(Active(chat.Turns),prompt,files)?"Stop":"Send";
+        prompt.TextChanged+=(_,_)=>UpdateButton();
         void Chips()
         {
+            UpdateButton();
             attachments.Children.Clear();
             foreach(var path in files)
             {
@@ -77,7 +83,8 @@ public partial class Shell
             }
             if(follow)view.ScrollToEnd();
             window.Title=chat.Title;
-            send.Content=job!=null?"Stop":"Send";
+            UpdateButton();
+            ShowQueue(composer.Target,queued);
             main.Content=job?.Return!=null?"Continue in workspace":"Open in main window";
             status.Text=job?.Return!=null?"This request needs the main workspace.":job?.Status??(failures.TryGetValue(chat.Turns,out var failure)?failure.Split('\n')[0]:selected??"Local chat");
             send.IsEnabled=job!=null || (Available(chat) && !windowSends.Contains(chat));
@@ -91,7 +98,7 @@ public partial class Shell
             OpenFromTray();Open(chat);RevealComposer();
         };
         send.Click+=async(_,_)=>{
-            if(Active(chat.Turns) is {} active){active.Stop();return;}
+            if(Active(chat.Turns) is {} active){SendOrStop(composer,active);return;}
             if(!Available(chat) || copying || connecting || (files.Count==0 && string.IsNullOrWhiteSpace(prompt.Text)) || !windowSends.Add(chat))return;
             bottom.IsEnabled=false;
             try
@@ -111,6 +118,7 @@ public partial class Shell
             Refresh();
         };
         prompt.PreviewKeyDown+=(_,e)=>{
+            if(FollowUpKey(e,composer))return;
             if(e.Key!=Key.Enter || Keyboard.Modifiers!=(NeedsControl(prompt.Text)?ModifierKeys.Control:ModifierKeys.None))return;
             e.Handled=true;
             if(send.IsEnabled && Active(chat.Turns)==null)send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

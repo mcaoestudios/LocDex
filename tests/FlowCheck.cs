@@ -869,7 +869,11 @@ public partial class Shell
                 }
             }
             Section("Appearance");Setting("Show tabs");Assert(s.Pane.Visible,"Settings toggle tabs");Setting("Show tabs");
-            Section("General");Setting("Send with");Choose("Ctrl+Enter always");Assert(s.library.CtrlEnter,"Send with Ctrl+Enter");Setting("Send with");Choose("Ctrl+Enter for multiline prompts");Assert(s.NeedsControl("a\nb") && !s.NeedsControl("a"),"Multiline shortcut");Setting("Send with");Choose("Enter");
+            Section("General");
+            Setting("Follow-up behavior");Choose("Queue");Assert(s.AlternateAction=="Steer","Follow-up queue default");
+            Setting("Follow-up behavior");Choose("Steer");Assert(s.library.FollowUpAction=="Steer","Follow-up steer default");
+            Setting("Follow-up behavior");Choose("Ask every time");Assert(s.library.FollowUpAction=="Ask every time","Restore follow-up chooser");
+            Setting("Send with");Choose("Ctrl+Enter always");Assert(s.library.CtrlEnter,"Send with Ctrl+Enter");Setting("Send with");Choose("Ctrl+Enter for multiline prompts");Assert(s.NeedsControl("a\nb") && !s.NeedsControl("a"),"Multiline shortcut");Setting("Send with");Choose("Enter");
             Section("Appearance");Setting("Show menu bar"); Assert(s.MenuBar.Visibility==Visibility.Collapsed && s.Hamburger.Visibility==Visibility.Visible,"Hide menu bar reveals hamburger");Setting("Show menu bar");
             Assert(s.MenuBar.Visibility==Visibility.Visible && s.Hamburger.Visibility==Visibility.Collapsed,"Show menu bar collapses hamburger");
             Setting("Usage indicators");Assert(s.Meters.Visibility==Visibility.Collapsed,"Hide indicators");Setting("Usage indicators");

@@ -184,11 +184,13 @@ public partial class Shell
         UpdateSend();
     }
 
-    async Task Generate(List<Turn> turns,Action? renderSide=null,Chat? owner=null,bool spoken=false)
+    async Task Generate(List<Turn> turns,ContentPage? side=null,Chat? owner=null,bool spoken=false)
     {
         if(!useBasalt || Active(turns)!=null || selected is not {} id)return;
         var chat=owner??Current;
-        bool main=renderSide==null;
+        bool main=side==null;
+        var target=new FollowTarget(chat,side);
+        var steering=spoken?null:new Steering();
         failures.Remove(turns);
         var snapshot=turns.ToArray();
         var memory=main?ProjectMemory(chat):"";
@@ -199,7 +201,7 @@ public partial class Shell
         using var cancel=new CancellationTokenSource();
         int minutes=Math.Clamp(library.TimeoutMinutes,0,1440);
         if(minutes>0)cancel.CancelAfter(TimeSpan.FromMinutes(minutes));
-        var job=new Job(chat,turns,id,cancel);
+        var job=new Job(chat,turns,id,cancel){Steering=steering};
         var tools=main && !spoken?ToolsFor(chat,cancel.Token):null;
         if(tools!=null)WireWorkspace(job,tools);
         ComputerOverlay? overlay=null;
@@ -219,11 +221,21 @@ public partial class Shell
         var liveWork=job.Work=main?new WorkPanel(id,null,null,live:true):null;
         partialReply.Text=main?"":"Thinking…";
         if(main && Current==chat)ShowChat(position);
-        else {UpdateSend();renderSide?.Invoke();}
+        else {UpdateSend();side?.RefreshSide?.Invoke();}
         RefreshPopout(chat);
         var buffer=new StringBuilder();
         var gate=new object();
         int displayed=0;
+        job.Redirect=input=>{
+            lock(gate){
+                if(cancel.IsCancellationRequested || steering?.Offer(input)!=true)return null;
+                var previous=buffer.ToString();
+                buffer.Clear();
+                displayed=0;
+                partialReply.Clear();
+                return previous;
+            }
+        };
         var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(65)};
         timer.Tick+=(_,_)=>{
             bool follow=main && Current==chat && AtLatest;
@@ -243,7 +255,7 @@ public partial class Shell
             }
             if(main)RefreshPopout(chat);
             if(follow)Conversation.ScrollToEnd();
-            else renderSide?.Invoke();
+            else side?.RefreshSide?.Invoke();
         };
         timer.Start();
         try
@@ -251,7 +263,7 @@ public partial class Shell
             var speechDelta=spoken && ReferenceEquals(voiceChat,chat)?voice?.Receive:null;
             void Receive(string piece)
             {
-                lock(gate)buffer.Append(piece);
+                lock(gate)if(steering?.Pending!=true)buffer.Append(piece);
                 speechDelta?.Invoke(piece);
             }
             var question=snapshot.LastOrDefault(t=>t.Model==null)?.Text??"";
@@ -291,7 +303,7 @@ public partial class Shell
                 Basalt.Chat(id,snapshot,FileRoot,allowFiles,Receive,cancel.Token,
                 main?piece=>{lock(gate)thoughts.Append(piece);}:null,tools,memory,
                 skipped=>Dispatcher.Invoke(()=>RecordActivity(job,$"Compacted {skipped:N0} earlier messages for this request")),
-                busy=>Dispatcher.Invoke(()=>{job.Status=busy?"Waiting for "+Basalt.Engine:"Running";StatusChanged();RefreshPopout(chat);}),shared,summarise,()=>Dispatcher.Invoke(()=>RecordActivity(job,"Summarised earlier messages locally"))));
+                busy=>Dispatcher.Invoke(()=>{job.Status=busy?"Waiting for "+Basalt.Engine:"Running";StatusChanged();RefreshPopout(chat);}),shared,summarise,()=>Dispatcher.Invoke(()=>RecordActivity(job,"Summarised earlier messages locally")),steering));
             cancel.Token.ThrowIfCancellationRequested();
             completed=new Turn(buffer.ToString(),[],Model:id,Stats:stats,
                 Work:main?new ReplyWork(elapsed.ElapsedMilliseconds,thoughts.ToString(),tools?.Events.ToArray(),tools?.Sources.ToArray()):null);
@@ -312,12 +324,17 @@ public partial class Shell
             timer.Stop();
             overlay?.Dispose();
             if(main && researchChat==chat)EndResearch();
+            job.Redirect=null;
+            job.Steering=null;
+            if(job.Status!="Completed")target.State.QueuePaused=true;
+            CloseChoice(job);
             FinishJob(job);
             bool expanded=liveWork?.Expanded==true;
             if(main && Current==chat)ShowChat(position,AtLatest?null:Conversation.VerticalOffset,expanded?completed:null);
-            else {UpdateSend();renderSide?.Invoke();}
+            else {UpdateSend();side?.RefreshSide?.Invoke();}
             RefreshPopout(chat);
             await FinishModelSwitch();
+            if(!spoken && job.Status=="Completed")_ = SendNext(target);
         }
     }
 }

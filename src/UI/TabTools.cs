@@ -40,11 +40,20 @@ public partial class Shell
         {
             var log=new StackPanel();
             var scroll=new ScrollViewer {Content=log,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        EnablePan(scroll);
+            EnablePan(scroll);
             var send=new Button {Content="↑",ToolTip="Send to side chat",Width=34,Background=Paint("#393939")};
+            var queued=new StackPanel();
+            var composer=new FollowComposer(new(Current,page),box,send,[],()=>{});
+            void UpdateButton(){
+                bool stop=ShowStop(Active(page.SideMessages),box,composer.Files);
+                send.Content=stop?"■":"↑";
+                send.ToolTip=stop?"Stop generation":"Send to side chat";
+            }
+            box.TextChanged+=(_,_)=>UpdateButton();
             void Render()
             {
-                send.Content=Active(page.SideMessages)!=null?"■":"↑";
+                UpdateButton();
+                ShowQueue(composer.Target,queued);
                 log.Children.Clear();
                 log.Children.Add(new TextBlock {Text="Local side chat · "+(selected??"Offline"),Foreground=Paint("#AAAAAA"),TextWrapping=TextWrapping.Wrap,Margin=new(4,6,4,16)});
                 foreach(var message in page.SideMessages)
@@ -53,21 +62,25 @@ public partial class Shell
                 if(failures.TryGetValue(page.SideMessages,out var error))log.Children.Add(new TextBlock{Text=error,TextWrapping=TextWrapping.Wrap});
                 scroll.ScrollToEnd();
             }
-            if(Active(page.SideMessages)!=null)page.RefreshSide=Render;
+            page.RefreshSide=Render;
+            box.Loaded+=(_,_)=>{page.RefreshSide=Render;Render();};
+            box.Unloaded+=(_,_)=>{if(page.RefreshSide==Render)page.RefreshSide=null;};
             send.Click+=async(_,_)=>{
-                if(Active(page.SideMessages) is {} active){active.Stop();return;}
+                if(Active(page.SideMessages) is {} active){SendOrStop(composer,active);return;}
                 if(string.IsNullOrWhiteSpace(box.Text) || connecting)return;
                 if(useBasalt && selected==null){await Connect();if(selected==null){Model(send,new());return;}}
                 page.SideMessages.Add(new(box.Text.Trim(),[]));
                 box.Clear();Render();
-                page.RefreshSide=Render;
-                try{await Generate(page.SideMessages,()=>page.RefreshSide?.Invoke());}
-                finally{page.RefreshSide=null;}
+                await Generate(page.SideMessages,page,composer.Target.Owner);
             };
-            box.KeyDown+=(_,e)=>{if(e.Key==Key.Enter && Keyboard.Modifiers==(NeedsControl(box.Text)?ModifierKeys.Control:ModifierKeys.None))
+            box.PreviewKeyDown+=(_,e)=>{if(FollowUpKey(e,composer))return;
+                if(e.Key==Key.Enter && Keyboard.Modifiers==(NeedsControl(box.Text)?ModifierKeys.Control:ModifierKeys.None))
                 {e.Handled=true;send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}};
             var bottom=new DockPanel();
             DockPanel.SetDock(bottom,Dock.Bottom);DockPanel.SetDock(send,Dock.Right);
+            var queueView=new ScrollViewer{Content=queued,MaxHeight=124,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            DockPanel.SetDock(queueView,Dock.Top);
+            bottom.Children.Add(queueView);
             bottom.Children.Add(send);
             box.MinHeight=66;box.MaxHeight=160;bottom.Children.Add(box);
             body.Children.Add(bottom);body.Children.Add(scroll);

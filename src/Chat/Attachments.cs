@@ -144,10 +144,12 @@ public partial class Shell
     }
     void UpdateSend()
     {
-        bool stop=Active(Current.Turns)!=null;
-        Send.IsEnabled = stop || (!connecting && (!string.IsNullOrWhiteSpace(Prompt.Text) || pending.Count>0));
+        var job=Active(Current.Turns);
+        bool stop=ShowStop(job,Prompt,pending);
+        ShowQueue(new(Current),QueuedMessages);
+        Send.IsEnabled = job!=null || (!connecting && (!string.IsNullOrWhiteSpace(Prompt.Text) || pending.Count>0));
         if(SendGlyph!=null)SendGlyph.Text=stop?"\uE71A":"\uE74A";
-        Send.ToolTip=stop?"Stop generation":NeedsControl(Prompt.Text)?"Send (Ctrl+Enter)":"Send (Enter)";
+        Send.ToolTip=stop?"Stop generation":job!=null?"Send follow-up":NeedsControl(Prompt.Text)?"Send (Ctrl+Enter)":"Send (Enter)";
     }
     void RollbackCopies(Turn turn)
     {

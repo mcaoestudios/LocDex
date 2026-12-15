@@ -28,6 +28,16 @@ Attach UTF-8 text, or send PNG, JPEG and WebP images to a model with vision supp
 
 Switch models while keeping the conversation, project, draft, tabs and permissions. A switch requested during generation can wait for active work to finish. Cancel a queued switch from the model menu. Other apps using the same server may also see the model change.
 
+### Steer or queue a follow-up
+
+While LocDex is replying, start typing or add an attachment. **Stop** changes to **Send**. Click **Send** or press your normal send shortcut to choose what happens next. Cancel keeps your draft. Once the message is submitted, **Stop** comes back while the model is still working.
+
+- **Steer** redirects the current task. LocDex keeps any partial answer and restarts the local model request with your instruction. A tool already running can finish. Its result stays in context and a new request for desktop control needs fresh approval.
+- **Queue** waits for the reply to finish. You can drag messages into order, edit or remove them, or choose **Steer** on a waiting message to use it now. Each chat has its own queue, shared with its detached window. Side chats have independent queues.
+- **Stop** or a failed reply pauses the remaining queue. Choose **Resume** when ready. Saved chats reopen with their queues paused. Temporary and side chats keep pending messages in memory only.
+
+**Settings → General → Follow-up behavior** defaults to **Ask every time**. You can choose **Steer** or **Queue** as the default instead. **Ctrl+Enter** queues directly when the default is Ask or Steer, and steers when the default is Queue. Both Ctrl+Enter send preferences use **Ctrl+Shift+Enter** for this alternate action. **Shift+Enter** adds a line.
+
 ### Tabs, windows and Summary
 
 Use **Show tabs** to open a pane beside the conversation. Hide the pane without discarding its tabs. Search for a file or enter a URL, choose launcher shortcuts or restore the default four. Expand the pane to full view, cycle between tabs or reopen a closed tab.

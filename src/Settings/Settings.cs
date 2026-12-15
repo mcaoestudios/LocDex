@@ -54,7 +54,7 @@ public partial class Shell
     {
         Root.LayoutTransform = new ScaleTransform(library.Zoom/100d, library.Zoom/100d);
         Meters.Visibility = library.Indicators ? Visibility.Visible : Visibility.Collapsed;
-        Send.ToolTip = NeedsControl(Prompt.Text) ? "Save locally (Ctrl+Enter)" : "Save locally (Enter)";
+        if(position>=0)UpdateSend();
         Avatar.Background = Paint(Accents.FirstOrDefault(a => a.Name==library.Accent, Accents[0]).Hex);
         Prompt.SelectionBrush = Avatar.Background;
         Query.SelectionBrush=SettingsQuery.SelectionBrush=Avatar.Background;
@@ -142,8 +142,13 @@ public partial class Shell
             case "General":
                 Option("Startup mode","Choose the default when LocDex opens.",library.StartChat?"Chat":"Code",()=>Change(()=>library.StartChat=!library.StartChat));
                 ToggleOption("Minimise to tray","Keep working in the background. Click the LocDex tray icon to return.",library.TrayMinimise,()=>library.TrayMinimise=!library.TrayMinimise);
-                Option("Send with", "Choose the shortcut for saving a message. Shift+Enter adds a new line.",
+                Option("Send with", "Choose the shortcut for sending a message. Shift+Enter adds a new line.",
                     SendLabel, picker:button=>Popup(button,[("Enter",()=>SetSendKey(false,false)),("Ctrl+Enter for multiline prompts",()=>SetSendKey(false,true)),("Ctrl+Enter always",()=>SetSendKey(true,false))]));
+                Option("Follow-up behavior","While a reply is running, ask before sending or choose a default. "+AlternateKey+" sends with "+AlternateAction+".",
+                    library.FollowUpAction,picker:b=>Popup(b,[
+                        ("Ask every time",()=>Change(()=>library.FollowUpAction="Ask every time")),
+                        ("Steer",()=>Change(()=>library.FollowUpAction="Steer")),
+                        ("Queue",()=>Change(()=>library.FollowUpAction="Queue"))]));
                 Link("Keyboard shortcuts","See all available commands.");
                 break;
             case "Voice":
@@ -295,7 +300,7 @@ public partial class Shell
                 foreach (var line in new [] { "New chat|Ctrl+N","Temporary chat|Ctrl+Shift+N","New tab|Ctrl+T","Close content tab|Ctrl+W","Next tab|Ctrl+Tab","Previous tab|Ctrl+Shift+Tab","Open folder|Ctrl+O","Search chats|Ctrl+K","Focus composer|Ctrl+L",
                     "Toggle sidebar|Ctrl+B","Attach files|Ctrl+U","Archive chat|Ctrl+Shift+A","New standalone chat|Ctrl+Alt+O","Rename chat|Ctrl+Alt+R","Pin chat|Ctrl+Alt+P","Find|Ctrl+F","Full view|Ctrl+Shift+F","Reopen tab|Ctrl+Shift+T","Commands|Ctrl+Shift+P","Full screen|F11","Keyboard shortcuts|Ctrl+/","Settings|Ctrl+,","Application menu|F10",
                     "Zoom in or out|Ctrl+Plus / Minus","Reset zoom|Ctrl+0","Help|F1","Back to app|Esc",
-                    "Save message|"+SendLabel, "New line|Shift+Enter" })
+                    "Send message|"+SendLabel, AlternateAction+" during a reply|"+AlternateKey, "New line|Shift+Enter" })
                 {
                     var pair = line.Split('|');
                     Option(pair[0],"",pair[1]);
@@ -340,7 +345,7 @@ public partial class Shell
                 Option("Browser","Private WebView2 research browser.",library.AllowResearchRequests?"On":"Off");
                 break;
             case "About LocDex":
-                Option("LocDex","Local AI desktop workspace","0.23.1");
+                Option("LocDex","Local AI desktop workspace","0.24.0");
                 UpdateOptions();
                 Option("Hardware detected at setup",PcSetup.Description(),"This PC");
                 Option("Windows desktop runtime",System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);

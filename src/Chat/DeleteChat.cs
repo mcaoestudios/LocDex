@@ -76,9 +76,9 @@ public partial class Shell
 
     bool RemoveChatCopies(Chat chat)
     {
-        var retained=library.Chats.SelectMany(c=>c.Turns).Select(t=>t.AttachmentId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var retained=library.Chats.SelectMany(c=>c.Turns.Concat(c.FollowUps)).Select(t=>t.AttachmentId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool complete=true;
-        foreach(var group in chat.Turns.Where(t=>t.AttachmentId!=null).GroupBy(t=>t.AttachmentId!,StringComparer.OrdinalIgnoreCase))
+        foreach(var group in chat.Turns.Concat(chat.FollowUps).Where(t=>t.AttachmentId!=null).GroupBy(t=>t.AttachmentId!,StringComparer.OrdinalIgnoreCase))
         {
             if(retained.Contains(group.Key))continue;
             if(!Guid.TryParseExact(group.Key,"N",out _)){complete=false;continue;}

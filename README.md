@@ -58,7 +58,7 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | In LocDex | What it lets you do |
 | --- | --- |
 | [**Computer Use**](docs/COMPUTER-USE.md) | Let a tool-capable local model inspect open Windows apps, click buttons, fill in fields, use keyboard shortcuts, drag and scroll. Vision models can read window screenshots. |
-| [Chat and Code](docs/FEATURES.md#chat-and-code) | Keep everyday chats separate from coding projects. Paste screenshots, attach files, branch from an earlier reply or start a temporary text chat. |
+| [Chat and Code](docs/FEATURES.md#chat-and-code) | Keep everyday chats separate from coding projects. Attach files, branch a chat, **Steer** a live reply or **Queue** follow-ups while LocDex works. |
 | [Projects and windows](docs/FEATURES.md#organise-your-work) | Group several folders into a project, pin and reorder work, and open a second conversation in its own window. |
 | [Side tabs](docs/FEATURES.md#tabs-windows-and-summary) | Explore a side question without losing your draft. Browse files, write a Markdown note or launch Windows Terminal in the project folder. |
 | [History migration](docs/FEATURES.md#bring-your-history) | Read local Codex and Claude Code sessions or import ChatGPT and Claude exports. Continue an entire conversation or drag across a numbered range. |
@@ -89,7 +89,7 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.23.1** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
+The **v0.24.0** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
 
 Setup checks the PC for optional voice and browser components. Open **Settings → Help → System status** to check again or get missing components from Microsoft. Whisper needs Windows 11, a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements) and the Visual C++ x64 runtime. Dictation can also use an installed Windows speech recogniser. Spoken replies use Kokoro and require Visual C++ x64. Web research needs Microsoft Edge WebView2.
 

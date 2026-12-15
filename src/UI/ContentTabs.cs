@@ -28,7 +28,8 @@ public partial class Shell
         public Uri? Address;
         public string Draft="";
 
-        public List<Turn> SideMessages=[];
+        public readonly Chat SideChat=new("",[]){Temporary=true};
+        public List<Turn> SideMessages=>SideChat.Turns;
         public Action? RefreshSide;
     }
     readonly Dictionary<Chat,ContentState> panes=new(ReferenceEqualityComparer.Instance);
