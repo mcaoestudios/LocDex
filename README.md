@@ -4,9 +4,13 @@
 
 # LocDex
 
-**Bring your AI conversations, coding projects and voice assistant together on your Windows PC.** LocDex connects to a model you run through [Basalt](https://github.com/jesdga95/basalt) or [Strata](https://github.com/Niko1221/Strata). You can use it without a ChatGPT or Claude subscription.
+**A lightweight Windows app for local AI, coding, voice and Computer Use.** Bring your ChatGPT, Codex and Claude conversations with you. Ask your local model to review a project, research a question or operate a Windows app with your permission.
 
-[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Screenshots](docs/SCREENSHOTS.md) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
+**175 MiB download** · **133 MiB RAM in our idle window test** · **8 local voices** · **No ChatGPT or Claude subscription required**
+
+Read old chats, organise projects and dictate a draft before you load a language model. LocDex runs natively on Windows. Your model runs separately through [Basalt](https://github.com/jesdga95/basalt) or [Strata](https://github.com/Niko1221/Strata) and needs additional RAM or VRAM. [See how we measured memory and CPU use](docs/ARCHITECTURE.md#idle-memory-and-cpu).
+
+[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Screenshots](docs/SCREENSHOTS.md) · [Computer Use](docs/COMPUTER-USE.md) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
 
 ![LocDex Code with the Trail Atlas project, a coding conversation and a Summary panel showing progress, a reviewer and two output files](docs/screenshots/code.png)
 
@@ -18,7 +22,15 @@ Switching to a local model is easier than moving months of work. The conversatio
 
 **Imagine picking up a 1,350-message Codex project.** You remember that the design changed somewhere around message 250. Open the history, drag across message numbers 250–380 and choose **Continue in Code**. Confirm the working folder, then ask your local model to compare that decision with the current code. You can keep the entire transcript for reference and give the model just the part you need.
 
-You can start from scratch too. Open **LocDex Chat** for everyday questions, dictate a draft, talk hands-free or allow a web lookup. Switch to **LocDex Code** when you want to work with files, commands, changes and Git. In [Settings → Git](docs/FEATURES.md#coding-and-git) you can clone a repository, review changes, draft a commit with your local model, push a branch and open a GitHub pull request.
+## Computer Use on Windows
+
+**Let your local model try the interface you just built.** Open your app, select a tool-capable model in **LocDex Code** and try a prompt like this.
+
+> In my open test app, use the computer to find and open Settings. Tell me which options are available. Leave the settings unchanged.
+
+Watch the LocDex pointer move to the controls it uses. With a vision model, you can also resize your app and ask it to check a window screenshot for overlapping labels or buttons cut off at the edge.
+
+**Allow for this task** covers all open apps for one reply, even in Full access mode. Close private windows before approving. Press **Esc** to stop further actions. Completed actions stay in effect. [See supported controls and limits →](docs/COMPUTER-USE.md)
 
 ## Switch between your libraries
 
@@ -32,14 +44,26 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 
 | In LocDex | What it lets you do |
 | --- | --- |
-| [Chat and Code](docs/FEATURES.md#chat-and-code) | Keep separate libraries, organise projects, branch a conversation, attach files and images, and work in multiple windows. |
-| [History migration](docs/FEATURES.md#bring-your-history) | Read local Codex and Claude Code histories, import ChatGPT and Claude exports, and continue all or part of a conversation. |
-| [Project memory](docs/FEATURES.md#memory-and-context) | Save decisions and preferences, export ordered transcripts and recall relevant excerpts from a new chat. |
-| [Coding tools](docs/FEATURES.md#coding-and-git) | Inspect files, make edits, run sandboxed commands, review changes and ask a specialist to check your work. |
-| [Web and desktop](docs/FEATURES.md#research-and-computer-use) | Follow searches in browser tabs, inspect sources and give a capable local model permission to interact with Windows apps. |
-| [Voice](docs/ARCHITECTURE.md#the-voice-pipeline) | Dictate editable text or have a spoken conversation with a responsive orb, noise suppression and eight local voices. |
-| [Performance](docs/FEATURES.md#monitor-and-background-work) | See model speed, prompt cache, context, queue, RAM, VRAM and available hardware sensors beside the conversation. |
-| [Recovery](docs/FEATURES.md#backup-and-recovery) | Reconnect after an interruption and restore a verified workspace backup separately from your current data. |
+| [**Computer Use**](docs/COMPUTER-USE.md) | Let a tool-capable local model inspect open Windows apps, click buttons, fill in fields, use keyboard shortcuts, drag and scroll. Vision models can read window screenshots. |
+| [Chat and Code](docs/FEATURES.md#chat-and-code) | Keep everyday chats separate from coding projects. Paste screenshots, attach files, branch from an earlier reply or start a temporary text chat. |
+| [Projects and windows](docs/FEATURES.md#organise-your-work) | Group several folders into a project, pin and reorder work, and open a second conversation in its own window. |
+| [Side tabs](docs/FEATURES.md#tabs-windows-and-summary) | Explore a side question without losing your draft. Browse files, write a Markdown note or launch Windows Terminal in the project folder. |
+| [History migration](docs/FEATURES.md#bring-your-history) | Read local Codex and Claude Code sessions or import ChatGPT and Claude exports. Continue an entire conversation or drag across a numbered range. |
+| [History sync](docs/FEATURES.md#keep-history-current) | Pick up later messages from connected Codex and Claude Code histories on a schedule. Refresh ChatGPT and Claude libraries with a newer export. |
+| [Project memory](docs/FEATURES.md#memory-and-context) | Save decisions and preferences. Export a project as dated, numbered transcripts and recall relevant passages in a new chat. |
+| [Long conversations](docs/FEATURES.md#memory-and-context) | Keep the full transcript while LocDex summarises older exchanges to fit your model’s context window. Check context and prompt-cache usage below the composer. |
+| [Local models](docs/ARCHITECTURE.md#connecting-a-backend) | Find a Basalt or Strata installation and approve automatic startup. Switch models while keeping your conversation, draft, tabs and permissions. |
+| [Coding tools](docs/FEATURES.md#coding-and-git) | Inspect files, run sandboxed PowerShell commands, review changes and undo or reapply supported edits. |
+| [Specialists](docs/FEATURES.md#coding-and-git) | Give your selected model one of seven roles, from planning a change to reviewing a patch or running a test. Read the report in Summary. |
+| [Git and GitHub](docs/FEATURES.md#coding-and-git) | Clone a repo, stage files, manage branches and worktrees, push changes and track issues. Draft commits and pull requests with local AI before publishing. |
+| [Web research](docs/FEATURES.md#research-and-computer-use) | Search the web and images, read pages and check sources. Keep follow-up research in the background or watch it in tabs. |
+| [Offline dictation](docs/ARCHITECTURE.md#the-voice-pipeline) | Press **Ctrl+Shift+D** to dictate an editable draft. On supported PCs, Whisper Base and RNNoise handle speech recognition and background noise locally. |
+| [Voice conversations](docs/ARCHITECTURE.md#the-voice-pipeline) | Talk hands-free while the orb responds to your voice. Hear replies in one of eight British or American Kokoro voices and read the transcript when you finish. |
+| [Summary and outputs](docs/FEATURES.md#tabs-windows-and-summary) | Follow progress, expand a reply’s work log, inspect sources, preview generated files and save a local summary. |
+| [Permissions](docs/FEATURES.md#permissions) | Choose how project actions are approved, remember eligible decisions for the current chat and approve desktop control separately. |
+| [Live monitor](docs/FEATURES.md#monitor-and-background-work) | Watch tokens per second, cache hits, context use, queued work, RAM, VRAM and available temperature readings. Toggle ESP on supported backends. |
+| [Background tasks](docs/FEATURES.md#monitor-and-background-work) | Minimise to the tray while work continues. Get notified when a task needs approval, finishes or fails. Stop individual jobs from Tasks. |
+| [Backup and recovery](docs/FEATURES.md#backup-and-recovery) | Back up chats, attachments, settings and memory. Verify and restore a backup into a separate workspace without overwriting your current one. |
 
 ## What runs where
 
@@ -52,7 +76,7 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.23.0** installer is about **175 MiB** and supports Windows 10 build 19041 or later on x64. Bundled Whisper recognition needs Windows 11 and a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements). Other PCs use an installed Windows speech recogniser. Spoken replies use Kokoro. Your inference engine and model need additional disk space and memory. You can update the engine independently of LocDex. Web research uses Microsoft Edge WebView2. No separate AI monitor or workspace index service is required.
+The **v0.23.0** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Bundled Whisper recognition needs Windows 11 and a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements). Other PCs use an installed Windows speech recogniser. Spoken replies use Kokoro. Your inference engine and model need additional disk space and memory. You can update the engine independently of LocDex. Web research uses Microsoft Edge WebView2. No separate AI monitor or workspace index service is required.
 
 ## Get started
 

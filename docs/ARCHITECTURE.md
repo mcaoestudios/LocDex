@@ -92,6 +92,26 @@ The client uses `/health` for readiness, `/v1/chat/completions` for streaming re
 - Whisper runs on the CPU. Kokoro runs sequentially with up to four CPU threads, with worker spinning disabled. The chosen language model normally accounts for much of the CPU, GPU and memory demand. Measure it separately from the desktop process.
 - Open **Settings → Help → System status** to check hardware. LocDex combines Windows counters, available backend metrics, NVIDIA driver readings and compatible LibreHardwareMonitor or OpenHardwareMonitor providers. It does not install sensor drivers. A dash means a reading was unavailable.
 
+### Idle memory and CPU
+
+LocDex uses a native WPF window and connects to a separate inference process. You can read history and organise projects without loading a language model. The Windows x64 v0.23.0 download is about 175 MiB. Its unpacked application files total about 377 MiB, including the desktop runtime, offline speech models and voices. This excludes your backend, language models, workspace and optional sandbox.
+
+We ran the [idle check](../tests/Check.cs) three times on one Windows 11 PC using the v0.23.0 release build. Each run opens a fresh window with an empty workspace, waits three seconds, measures process CPU time for ten seconds and records memory at the end.
+
+| Run | Working set | Private bytes | Process CPU time over 10 seconds |
+| --- | ---: | ---: | ---: |
+| 1 | 134.4 MiB | 103.9 MiB | 172 ms |
+| 2 | 133.0 MiB | 102.5 MiB | 94 ms |
+| 3 | 132.9 MiB | 102.1 MiB | 141 ms |
+
+The README quotes the median working set, the amount of physical memory resident for the process at that moment. Private bytes measure committed private memory and overlap with the working set. Do not add the two columns.
+
+This test opens the desktop interface without the regular tray, sync or backend startup sequence. It excludes model inference, active speech and web browsing. Memory use varies with hardware, loaded conversations and active tools. To measure the same window on your PC, run this from the project root after a [self-contained build](#build-from-source).
+
+```powershell
+dotnet bin/public/LocDex.dll --measure
+```
+
 ## Storage and access boundaries
 
 | Data or action | Location or boundary |
