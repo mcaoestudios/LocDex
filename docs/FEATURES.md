@@ -1,0 +1,158 @@
+[LocDex home](../README.md) · [Technical guide](ARCHITECTURE.md) · [Windows computer use](../COMPUTER-USE.md)
+
+# Using LocDex
+
+LocDex has two working modes and separate libraries for imported conversations. Use the selector at the top of the sidebar to change what appears there. Opening a history entry lets you read it before deciding whether to give any of it to a model.
+
+## Chat and Code
+
+| Choose | When you want to… |
+| --- | --- |
+| **LocDex Chat** | Ask questions, paste a screenshot, draft text, speak to a model or request research without selecting a project. |
+| **LocDex Code** | Give a model a working folder, discuss changes, run approved tools and keep decisions with a project. |
+| **Temporary chat** | Work without adding a regular saved conversation. Temporary chats are text-only and skip shared transcript recall. |
+| **Imported history** | Read and search previous work separately from the LocDex chats you create from it. |
+
+### Organise your work
+
+- Add one or more source folders to a project and choose the primary working folder. Pin projects and chats, move them into sections and drag them into your preferred order.
+- Right-click a chat to rename, pin, mark read or unread, open another window, move, branch, share, copy, archive or permanently delete it. Branch from the latest reply or an earlier message to explore a different approach. Review the text before sharing.
+- Right-click a project to edit its folders, move it into a section, open Explorer, mark chats read, archive chats or remove the project from the sidebar.
+- Restore archived conversations from Settings. Permanent deletion asks for confirmation. Earlier exports, backups and source histories may still contain copies.
+- Search across chats or find text in the current conversation. Jump back to the latest reply after scrolling up. Middle-click to pan a long conversation.
+- Choose a startup mode, accent colour, compact sidebar, menu visibility, text size and send shortcut. Save custom instructions and insert them from the composer.
+
+### Compose and compare
+
+Attach UTF-8 text, or send PNG, JPEG and WebP images to a model with vision support. Use the attachment menu, drag and drop or paste a picture. Dictation leaves the draft editable. [Voice conversation](ARCHITECTURE.md#the-voice-pipeline) takes turns speaking and listening.
+
+Switch models while keeping the conversation, project, draft, tabs and permissions. A switch requested during generation can wait for active work to finish. Cancel a queued switch from the model menu. Other apps using the same server may also see the model change.
+
+### Tabs, windows and Summary
+
+Use **Show tabs** to open a pane beside the conversation. Hide the pane without discarding its tabs. Search for a file or enter a URL, choose launcher shortcuts or restore the default four. Expand the pane to full view, cycle between tabs or reopen a closed tab.
+
+| Tab | Behaviour |
+| --- | --- |
+| Side chat | Explore a question separately and bring text back into the main composer. |
+| Terminal | Open Windows Terminal in a separate window at the working folder. Commands you type there are outside LocDex's tool approval flow. |
+| Page | Draft notes, copy them or save as Markdown or plain text. |
+| Files | Browse the working folder and open a file for inspection. |
+
+Detached chats have their own drafts, attachment controls, streaming replies and stop buttons. Detached Code chats can handle project file and command requests without replacing the current conversation. They use the default approval mode when another chat is active. Browser and computer-use requests may ask you to continue in the main workspace.
+
+Open **Summary** to inspect the goal, progress, specialist reports, outputs, sources and attachments. Preview generated files, request a review of session changes or save a local summary. Pin the panel across chats. Expand a reply's work log to see recorded steps, timings and any reasoning text the backend returned. LocDex cannot display private model state the backend did not send.
+
+## Bring your history
+
+Connect sources during setup or in **Settings → Imports & migration**. Use the sidebar selector to keep the source libraries separate.
+
+| Source | Bring in | Continue in |
+| --- | --- | --- |
+| Codex | Local history databases in the selected Codex home, commonly `%USERPROFILE%\.codex` | Chat or Code |
+| Claude Code | Local session logs in the selected Claude configuration folder | Chat or Code |
+| ChatGPT | A ZIP or JSON conversation export | Chat |
+| Claude | A ZIP or JSON conversation export | Chat |
+
+For a conversation that spans months, choose **Entire conversation**, **Last 40 messages** or **Custom range**. Enter the first and last message numbers or drag across their numbered handles. Confirm the folder before continuing in Code. LocDex saves a new continuation, so you can return to the source and choose another range later.
+
+### Choose what to copy
+
+| Migration mode | What happens |
+| --- | --- |
+| **Hybrid** (recommended) | Keep a local history copy and read approved project information from the connected working folder. |
+| **Live project access** | Refresh history into the current session. Continuing a conversation explicitly saves the selected messages. |
+| **Full migration** | Review the storage estimate before duplicating history for local use. Allow extra space for temporary files and any exact backups. |
+
+Set global defaults or override a single project. These controls govern access to migration material.
+
+| Default | Categories |
+| --- | --- |
+| On | Conversation history, recorded decisions and explanations, outstanding work and known issues from conversations |
+| Ask | Source code, file changes and diffs, terminal commands and results, available subagent reports, project structure and architecture, Git history and branches, uncommitted changes, searchable project memory |
+| Off | Automatic project memory refresh and permission to modify project files |
+
+A transcript only contains what the source recorded. A patch mentioned in chat may differ from the current file. Connect the working folder and allow the relevant reads to compare them. Keep a separate backup of your repository.
+
+**Originals stay in place by default.** Where exact copies are available after full migration, the separate removal action applies to one verified original history file or export. It asks twice, with the confirmation buttons changing sides. A changed, missing or busy file can block removal. Deleting an original can break history in its source app.
+
+### Keep history current
+
+Use the sync action beside a source in the sidebar selector. For connected Codex and Claude Code histories, choose checks at startup, when opening a library or chat, or every 1, 5, 15, 30 or 60 minutes. Choose **Off** to disable the interval. Changed-only processing skips unchanged transcripts. Automatic sync skips projects that need approval.
+
+ChatGPT and Claude exports are snapshots. Select a newer export to see later messages. Refreshing the history library and appending messages to a saved LocDex continuation are separate actions. Review additions before bringing them into your working conversation.
+
+## Memory and context
+
+- **Project notes** hold decisions you want to write down yourself. Optional project learning captures short rules and preferences from your own messages after successful replies. Exclude an individual chat or forget learned preferences without erasing the chat.
+- **Searchable project memory** can include authorised project evidence. Inspect the connected folder, search saved material and clear it from the migration settings.
+- **Shared transcripts** let regular Chat and Code conversations recall matching excerpts across projects. Export one retained chat or a whole project to shared memory. LocDex creates a dated project folder and a numbered text file for each complete retained conversation. The newest exported copy is used for recall. Turn recall off under **Settings → Memory** if projects should stay separate.
+- **Semantic recall** asks the selected local model for related search terms. Exact search still works when this option is off.
+- **Long conversations** can exceed a model's context window. LocDex can summarise earlier exchanges and include recent turns within the available budget. Summaries can omit details. The full saved conversation remains readable. Context and prompt-cache circles below the composer show available usage information.
+
+## Coding and Git
+
+A model that supports tool calls can list and read files, write changes, run PowerShell commands and request research. Inspect recorded output and file changes in the workspace. Supported edits offer **Undo edit** and **Reapply edit** after confirmation. LocDex checks the expected file contents first to avoid overwriting intervening changes.
+
+Use specialists for a focused second pass. **Reviewer**, **Explorer**, **Planner**, **Tester** and **Troubleshooter** have read-only roles. **Coder** asks before each edit. **Test runner** asks before each sandbox command. Tests may change project files. Roles use the selected local model and report back to Summary.
+
+With Git installed, open **Settings → Git** to inspect repository status, branches, worktrees, recent history and staged change statistics. Create or switch branches, create a worktree or commit staged changes after review. The branch indicator can be hidden. Git hooks may run when you act on a repository.
+
+## Permissions
+
+Project access applies to the current Code chat. Leaving the chat resets elevated access. Migration restrictions and computer-use approval are separate.
+
+| Mode | What it permits |
+| --- | --- |
+| Ask for approval | Routine sandboxed project reads, edits and commands can proceed. Exceptions prompt you. Sandbox access can still change or delete project files. |
+| Approve for me | A separate tool-free request to the local model reviews eligible exceptions such as a search you explicitly requested, a qualifying HTTPS link or a new external text note. Other exceptions and uncertain decisions come to you. |
+| Full access | Project commands and file operations can run with your Windows user's access, including network access. Use only for trusted work. |
+
+**Remember my choice** can reuse explicit Allow or Deny decisions for identical eligible requests in the current chat. Clear them in Settings. Leaving the chat or changing permissions clears them too. Computer control always requires a separate task approval.
+
+## Research and computer use
+
+Enable **Web research** under **Settings → Permissions**. A capable model can search the web, search for images and read HTTPS pages. A first lookup can stay in the background. For follow-up research choose **Ask**, **Background** or **Show tabs**. Review sources in the workspace. Sign-in, consent and submission stay with you. Search providers and websites receive network requests.
+
+The browser automation preference is separate. The built-in research tools cover search and page reading. For interaction with open Windows apps, see [computer use](../COMPUTER-USE.md).
+
+In Code, approve desktop access for one reply to let a capable model inspect windows and accessibility controls, invoke buttons, enter text, click, drag or scroll. Vision models can inspect a window screenshot. A separate pointer and edge highlight show activity. **Esc** cancels further work when the shortcut is available. It cannot reverse completed actions. Approval covers all open applications during that reply. Keyboard focus and application support affect what works.
+
+## Monitor and background work
+
+Open the monitor beside the chat. Available readings depend on the selected backend, drivers and sensors.
+
+| Group | Readings and controls |
+| --- | --- |
+| Hardware | CPU and GPU usage and temperature, GPU power, RAM and VRAM |
+| Inference | Prompt progress, last prompt, queue, tokens per second, cache hits, server context and session tokens |
+| Activity | Successful and failed jobs, active tasks, specialists and LocDex working set |
+| Controls | Start or stop a managed engine and toggle ESP when the backend supports it. Green means on and white means off. ESP is shared across clients of that server. |
+
+Minimise LocDex or enable **Minimise to tray** to let active work continue. Use Tasks to visit or stop an individual job. Approval notifications draw attention to decisions that need you. Configure completion, failure and timeout notifications, save sounds and task timeouts. Waiting for approval counts toward the task timeout.
+
+## Backup and recovery
+
+Choose **Settings → Device storage → Back up workspace**. LocDex copies saved chats, settings, attachments, retained history and its memory into a new unencrypted folder. Keep the entire folder and its verification manifest private. Back up your actual projects, models and external applications separately.
+
+**Restore workspace** verifies the files and prepares a separate workspace for the next launch. Automatic engine startup, history sync, web access and update checks start disabled in the restored copy. Review permissions and reapprove trusted launchers. You can switch back to the original from Device storage. Verification detects changed files, but anyone who can replace the backup and manifest could change both.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+N / Ctrl+Shift+N | New chat / new temporary chat |
+| Ctrl+K / Ctrl+F | Search chats / find in conversation |
+| Ctrl+Shift+P | Open the command menu |
+| F3 / Shift+F3 | Next / previous match |
+| Ctrl+T / Ctrl+Shift+T | New content tab / reopen closed tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+Shift+F | Toggle full view |
+| Ctrl+O | Open a project folder |
+| Ctrl+Alt+R / Ctrl+Alt+P | Rename / pin or unpin the current chat |
+| Ctrl+U | Attach files |
+| Ctrl+Shift+D | Start or finish dictation |
+| Ctrl+Shift+A | Archive chat |
+| Ctrl+, | Settings |
+| F10 | Open the menu |
+| Esc | Cancel dictation, end a voice conversation or stop active computer use |
