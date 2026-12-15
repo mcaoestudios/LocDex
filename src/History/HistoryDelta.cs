@@ -53,6 +53,7 @@ internal sealed partial class ArchiveStore
     {
         var retained=batch.Index.Chats.Values.Where(c=>mode(c.Group) is MigrationPolicy.Hybrid or MigrationPolicy.Full).ToArray();
         if(retained.Length>0){
+            AppPaths.CheckParents(folder);
             Directory.CreateDirectory(folder);
             string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{

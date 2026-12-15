@@ -8,22 +8,17 @@ namespace LocDex;
 internal static class CommandRunner
 {
     static readonly string PowerShell=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
-    static readonly string Local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LocDex");
-    static readonly string SandboxExe=Path.Combine(Local,"Runtime","0.177.4","codex.exe");
-    static DateTime verified;
-    static async Task<string> Sandbox(CancellationToken ct)
+    static async Task<FileStream> OpenSandbox(CancellationToken ct)
     {
-        var file=new FileInfo(SandboxExe);
-        if(!file.Exists)throw new InvalidDataException("LocDex sandbox missing. Run Install-Sandbox.ps1 to repair it.");
-        if(verified!=file.LastWriteTimeUtc)
-        {
-            await using var stream=File.OpenRead(file.FullName);
+        var path=AppPaths.Child(AppPaths.Home,"Runtime","0.177.4","codex.exe");
+        if(!File.Exists(path))throw new InvalidDataException("LocDex sandbox missing. Run Install-Sandbox.ps1 to repair it.");
+        var stream=File.OpenRead(path);
+        try{
             var hash=await System.Security.Cryptography.SHA256.HashDataAsync(stream,ct);
             if(Convert.ToHexString(hash)!="A7E945068D6EEE4C2F6FFBAF0E7532FB1F2FBEE787F87C967C0303D81A19B03B")
                 throw new InvalidDataException("LocDex sandbox integrity check failed.");
-            verified=file.LastWriteTimeUtc;
-        }
-        return file.FullName;
+            return stream;
+        }catch{stream.Dispose();throw;}
     }
 
     static ProcessStartInfo ProcessInfo(string exe,string cwd)=>new(exe){
@@ -127,10 +122,14 @@ internal static class CommandRunner
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
         var token=timeout.Token;
-        var info=ProcessInfo(unrestricted?PowerShell:await Sandbox(token),cwd);
+        if(!PcSetup.Local(cwd) || !Directory.Exists(cwd))throw new IOException("Choose a local project folder.");
+        cwd=Path.GetFullPath(cwd);
+        // Keep the verified file read-locked through launch, including concurrent commands.
+        using var sandbox=unrestricted?null:await OpenSandbox(token);
+        var info=ProcessInfo(unrestricted?PowerShell:sandbox!.Name,cwd);
         if(!unrestricted)
         {
-            info.Environment["CODEX_HOME"]=Directory.CreateDirectory(Path.Combine(Local,"Sandbox")).FullName;
+            info.Environment["CODEX_HOME"]=Directory.CreateDirectory(AppPaths.Child(AppPaths.Home,"Sandbox")).FullName;
             foreach(var arg in new[]{"-c","windows.sandbox=mxc","sandbox","--include-managed-config","--permission-profile",":workspace","-C",cwd,"--",PowerShell})
                 info.ArgumentList.Add(arg);
         }

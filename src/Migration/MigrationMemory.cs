@@ -65,7 +65,7 @@ public partial class Shell
         ButtonFor("Clear memory",()=>{
             if(desktop.Confirm(this,"Remove this project's searchable memory on this PC? Imported chats, original files and other projects are kept.","Clear project memory?")){
                 policyVersion++;syncCancel?.Cancel();
-                File.Delete(EvidenceFile(scope));sessionEvidence.Remove(scope);
+                AppPaths.CheckParents(EvidenceFile(scope));File.Delete(EvidenceFile(scope));sessionEvidence.Remove(scope);
                 Show("Project memory cleared.");
             }
             return Task.CompletedTask;
@@ -79,11 +79,12 @@ public partial class Shell
         if(persist){
             if(!Save())return;
             var file=EvidenceFile(scope);
+            AppPaths.CheckParents(file);
             var temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             int version=policyVersion;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             try{
-                await using(var target=File.Create(temp))await JsonSerializer.SerializeAsync(target,data);
+                await using(var target=new FileStream(temp,FileMode.CreateNew,FileAccess.Write))await JsonSerializer.SerializeAsync(target,data);
                 if(version!=policyVersion)return;
                 File.Move(temp,file,true);
             }finally{if(File.Exists(temp))File.Delete(temp);}
@@ -95,6 +96,7 @@ public partial class Shell
         if(sessionEvidence.TryGetValue(scope,out var data))return data;
         string file=EvidenceFile(scope);
         if(policy.Mode==Live || !File.Exists(file))return [];
+        AppPaths.CheckParents(file);
         await using var input=File.OpenRead(file);
         return await JsonSerializer.DeserializeAsync<List<Evidence>>(input,cancellationToken:token)??[];
     }

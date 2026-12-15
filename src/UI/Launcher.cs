@@ -144,7 +144,10 @@ public partial class Shell
             foreach(var output in Current.Activity.Outputs) Suggest("\uE8A5",output.Title,()=>OpenContent(output.Title,output.Content));
             foreach(var t in Current.Turns.Where(t=>Guid.TryParseExact(t.AttachmentId,"N",out _)))
                 foreach(var f in t.Files.Where(f=>Path.GetFileName(f)==f && !f.Contains(':')))
-                    Suggest("\uE723",f,()=>PreviewFile(Path.Combine(FileRoot,t.AttachmentId!,f)));
+                    Suggest("\uE723",f,()=>{
+                        try{PreviewFile(AppPaths.Attachment(FileRoot,t.AttachmentId,f));}
+                        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){desktop.Notice(this,"Attachment unavailable.","Preview");}
+                    });
             if(searching && library.AllowFiles && !Current.General && term.Length>=2)
                 foreach(var path in ProjectFiles(Primary(Current.Folder),term))
                     Suggest("\uE8A5",Path.GetFileName(path),()=>PreviewFile(path));

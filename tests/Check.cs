@@ -8,7 +8,8 @@ public partial class Shell
 {
     static int MeasureIdle(Application app)
     {
-        var sample = new Shell(Path.Combine(Path.GetTempPath(), $"LocDex-{Guid.NewGuid():N}.json"))
+        var scratch=Directory.CreateTempSubdirectory("LocDex-idle-");
+        var sample = new Shell(AppPaths.Child(scratch.FullName,"workspace.json"))
             { ShowActivated = false, ShowInTaskbar = false, IsHitTestVisible = false };
         sample.Loaded += async (_, _) => {
             await Task.Delay(3000);
@@ -20,7 +21,8 @@ public partial class Shell
             Console.WriteLine($"Idle {watch.Elapsed.TotalSeconds:F2}s, CPU {(process.TotalProcessorTime-cpu).TotalMilliseconds:F0}ms, working set {process.WorkingSet64/1048576d:F1} MiB, private bytes {process.PrivateMemorySize64/1048576d:F1} MiB");
             sample.Close();
         };
-        return app.Run(sample);
+        try{return app.Run(sample);}
+        finally{if(!scratch.EnumerateFileSystemInfos().Any())scratch.Delete();}
     }
 
     static int Check()
@@ -302,7 +304,7 @@ public partial class Shell
         }
         catch (Exception ex)
         {
-            File.WriteAllText(Path.Combine(Path.GetTempPath(),"LocDex-check-error.txt"),ex.ToString());
+            Console.Error.WriteLine(ex);
             return 1;
         }
         finally { fixture.Delete(true); }

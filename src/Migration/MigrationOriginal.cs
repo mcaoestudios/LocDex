@@ -69,11 +69,12 @@ internal sealed class MigrationOriginal
     }
     internal static List<MigrationOriginal> Backup(List<MigrationOriginal> files,string location)
     {
+        AppPaths.CheckParents(location);
         Directory.CreateDirectory(location);
         int number=0;
         foreach(var item in files){
             CheckLocation(item.PathName);
-            var target=Path.Combine(location,$"{++number:D5}-"+Path.GetFileName(item.PathName));
+            var target=AppPaths.Child(location,$"{++number:D5}-"+Path.GetFileName(item.PathName));
             File.Copy(item.PathName,target,false);
             CheckLocation(target);
             using var stream=File.OpenRead(target);

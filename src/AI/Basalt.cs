@@ -103,7 +103,7 @@ internal static partial class Basalt
             {
                 if(!Guid.TryParseExact(t.AttachmentId,"N",out _) || name!=Path.GetFileName(name) || name.Contains(':'))
                     throw new InvalidDataException("A saved attachment is unavailable.");
-                var path=Path.Combine(root,t.AttachmentId!,name);
+                var path=AppPaths.Attachment(root,t.AttachmentId,name);
                 string? mime=Path.GetExtension(name).ToLowerInvariant() switch {
                     ".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".webp"=>"image/webp",_=>null};
                 long size=new FileInfo(path).Length;

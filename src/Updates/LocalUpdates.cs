@@ -60,7 +60,7 @@ public partial class Shell
             long bytes=asset.GetProperty("size").GetInt64();
             if(!digest.StartsWith("sha256:") || bytes is <=0 or >1073741824)throw new InvalidDataException();
             if(!IsLoaded || !desktop.Confirm(this,$"Download LocDex {v} ({bytes/1048576d:N1} MiB) from GitHub and verify SHA-256? The unsigned installer will not run automatically.","Update available"))return;
-            var dir=Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LocDex","Updates",tag)).FullName;
+            var dir=Directory.CreateDirectory(AppPaths.Child(AppPaths.Home,"Updates","v"+v)).FullName;
             var path=Path.Combine(dir,Releases.Setup);
             await Releases.Fetch($"https://github.com/mcaoestudios/LocDex/releases/download/{tag}/{Releases.Setup}",path,digest[7..],bytes,default);
             if(LocalRelease(dir)!=latest)throw new InvalidDataException();

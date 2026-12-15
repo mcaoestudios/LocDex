@@ -6,7 +6,7 @@
     <ApplicationIcon>Assets\LocDex.ico</ApplicationIcon>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.24.0</Version>
+    <Version>0.24.1</Version>
     <Product>LocDex</Product>
     <Company>LocDex</Company>
     <Description>Local AI desktop workspace</Description>
@@ -28,6 +28,7 @@
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" GeneratePathProperty="true" ExcludeAssets="all" />
     <None Include="$(PkgWhisper_net_Runtime)/build/win-x64/*.dll" Link="runtimes/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets/ggml-base.en-q5_1.bin" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="docs/BUILD.md" LogicalName="LocDex.BuildDetails" />
     <None Update="docs\VoiceNotices.txt" TargetPath="VoiceNotices.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="VerifySpeechAssets" BeforeTargets="BeforeBuild">

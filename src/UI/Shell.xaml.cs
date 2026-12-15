@@ -109,6 +109,7 @@ public partial class Shell : Window
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
 #if FLOW_TEST
         if(args.Contains("--portability-check"))return CheckPortability();
+        if(args.Contains("--path-check"))return CheckPaths();
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--followup-check"))return CheckFollowUps(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
@@ -150,7 +151,8 @@ public partial class Shell : Window
 
     public Shell(string path,string? memoryPath=null)
     {
-        storage = path;
+        AppPaths.CheckParents(path);
+        storage = Path.GetFullPath(path);
         library = File.Exists(path)
             ? JsonSerializer.Deserialize<Library>(File.ReadAllText(path)) ?? throw new JsonException("Invalid workspace")
             : new([InitialFolder(path)], []);
@@ -194,16 +196,18 @@ public partial class Shell : Window
 
     static string InitialFolder(string workspace)
     {
-        return Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(workspace)!,"Projects")).FullName;
+        return Directory.CreateDirectory(AppPaths.Child(Path.GetDirectoryName(workspace)!,"Projects")).FullName;
     }
 
     bool Save()
     {
         try
         {
+            AppPaths.CheckParents(storage);
             Directory.CreateDirectory(Path.GetDirectoryName(storage)!);
-            File.WriteAllText(storage + ".tmp", JsonSerializer.Serialize(library));
-            File.Move(storage + ".tmp", storage, true);
+            var temp=storage+"."+Guid.NewGuid().ToString("N")+".tmp";
+            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write))JsonSerializer.Serialize(stream,library);
+            File.Move(temp,storage,true);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

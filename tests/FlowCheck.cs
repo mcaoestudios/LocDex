@@ -868,6 +868,12 @@ public partial class Shell
                     Assert(System.Text.Json.JsonSerializer.Deserialize<Library>(File.ReadAllText(data))!.NoiseSuppression==mode,"Persist noise mode "+mode);
                 }
             }
+            Section("About LocDex");
+            Dialog(()=>Setting("Build details"),"Build details",w=>{
+                var notes=string.Join(" ",Nodes<TextBlock>(w).Select(t=>t.Text));
+                Assert(new[]{"Steer","Queue","Kokoro","Basalt","Strata","Git Credential Manager","Backups","What has been tested"}.All(notes.Contains) && !notes.Contains("0.24."),"Bundled build details");
+                Click(Find(w,"Close"));
+            });
             Section("Appearance");Setting("Show tabs");Assert(s.Pane.Visible,"Settings toggle tabs");Setting("Show tabs");
             Section("General");
             Setting("Follow-up behavior");Choose("Queue");Assert(s.AlternateAction=="Steer","Follow-up queue default");

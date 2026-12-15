@@ -217,7 +217,7 @@ public partial class Shell
                 ToggleOption("Semantic recall","Use your selected local model to suggest related terms when searching shared transcripts and permitted project memory. Adds a short local request. Exact search stays available.",library.SemanticRecall,()=>library.SemanticRecall=!library.SemanticRecall);
                 ToggleOption("Summarise long chats","When a chat exceeds the model budget, summarise the original goal and recent omitted exchanges locally. Fall back to excerpts if unavailable. Saved messages stay intact.",library.SmartCompaction,()=>library.SmartCompaction=!library.SmartCompaction);
                 Option("Shared transcripts","Recall uses the newest exported copy of each chat. Move all copies out of this folder to stop recalling a chat.","Open folder",()=>{
-                    try{Directory.CreateDirectory(SharedFolder);desktop.OpenExplorer(this,SharedFolder);}
+                    try{AppPaths.CheckParents(SharedFolder);Directory.CreateDirectory(SharedFolder);desktop.OpenExplorer(this,SharedFolder);}
                     catch(Exception e) when(e is IOException or UnauthorizedAccessException){desktop.Notice(this,e.Message,"Shared transcripts");}
                 });
                 ToggleOption("Recall shared transcripts","Search exported conversations in regular LocDex Chat and Code requests. Temporary chats are excluded.",
@@ -273,7 +273,7 @@ public partial class Shell
                 Option("New project","Choose source folders on this computer.","Create…",()=>ChatAction(()=>ProjectDialog()));
                 break;
             case "Git":
-                Option("Git for Windows",GitClient.Find()==null?"Git was not detected. Include Git Credential Manager during installation.":"Git detected. Browser sign-in uses Git Credential Manager.","Get Git",()=>{
+                Option("Git for Windows",GitClient.Find()==null?"Signed Git for Windows was not detected. Include Git Credential Manager during installation.":"Git detected. Browser sign-in uses Git Credential Manager.","Get Git",()=>{
                     try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://git-scm.com/downloads/win"){UseShellExecute=true});}
                     catch(Exception ex){desktop.Notice(this,ex.Message,"Git for Windows");}
                 });
@@ -345,7 +345,8 @@ public partial class Shell
                 Option("Browser","Private WebView2 research browser.",library.AllowResearchRequests?"On":"Off");
                 break;
             case "About LocDex":
-                Option("LocDex","Local AI desktop workspace","0.24.0");
+                Option("LocDex","Local AI desktop workspace","0.24.1");
+                Option("Build details","Features, setup, verification and testing history.","Read",ShowBuildDetails);
                 UpdateOptions();
                 Option("Hardware detected at setup",PcSetup.Description(),"This PC");
                 Option("Windows desktop runtime",System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
@@ -353,6 +354,27 @@ public partial class Shell
                 break;
         }
     }
+    void ShowBuildDetails()
+    {
+        using var reader=new StreamReader(typeof(Shell).Assembly.GetManifestResourceStream("LocDex.BuildDetails")!);
+        var notes=new StackPanel {Margin=new(0,0,12,0)};
+        while(reader.ReadLine() is {} line){
+            if(line.Length==0 || line.StartsWith("# "))continue;
+            bool heading=line.StartsWith("## ");
+            notes.Children.Add(new TextBlock{Text=heading?line[3..]:line,TextWrapping=TextWrapping.Wrap,
+                FontSize=heading?17:14,FontWeight=heading?FontWeights.SemiBold:FontWeights.Normal,
+                Margin=new(0,heading?12:0,0,10)});
+        }
+        var body=new StackPanel();
+        body.Children.Add(new ScrollViewer{Content=notes,MaxHeight=Math.Clamp(ActualHeight-200,220,550),
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        body.Children.Add(new Button{Content="Close",IsCancel=true,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,12,0,0)});
+        var dialog=new Window{Title="Build details",Owner=this,Width=Math.Min(640,ActualWidth-40),
+            SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        StyleDialog(dialog,body);
+        dialog.ShowDialog();
+    }
+
     void SetSendKey(bool always,bool multiline)=>Change(()=>{library.CtrlEnter=always;library.CtrlMultiline=multiline;});
     void ZoomOptions()
     {

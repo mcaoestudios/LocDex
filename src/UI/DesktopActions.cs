@@ -63,16 +63,20 @@ internal class DesktopActions
         {Notice(owner,"The project folder is unavailable.","Open in Explorer");return;}
         try
         {
-            var start=new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"));
+            var start=new System.Diagnostics.ProcessStartInfo(AppPaths.Child(AppPaths.Windows,"explorer.exe")){UseShellExecute=false};
             start.ArgumentList.Add(System.IO.Path.GetFullPath(folder));
             System.Diagnostics.Process.Start(start)?.Dispose();
         }
-        catch(System.ComponentModel.Win32Exception ex){Notice(owner,ex.Message,"Open in Explorer");}
+        catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or System.IO.IOException){Notice(owner,ex.Message,"Open in Explorer");}
     }
     public virtual void OpenTerminal(Window owner,string folder)
     {
-        var terminal=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Microsoft","WindowsApps","wt.exe");
-        if(!System.IO.Directory.Exists(folder) || folder.StartsWith(@"\\") || !System.IO.File.Exists(terminal))
+        string terminal;
+        try{
+            // wt.exe itself is a Windows app execution alias. Its parent must be a real directory.
+            terminal=System.IO.Path.Combine(AppPaths.Child(AppPaths.Local,"Microsoft","WindowsApps"),"wt.exe");
+        }catch(System.IO.IOException ex){Notice(owner,ex.Message,"Terminal");return;}
+        if(!System.IO.Path.IsPathFullyQualified(folder) || !System.IO.Directory.Exists(folder) || folder.StartsWith(@"\\") || !System.IO.File.Exists(terminal))
         {
             Notice(owner,"Windows Terminal or the local project folder is unavailable.","Terminal");
             return;

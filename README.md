@@ -12,7 +12,7 @@ LocDex is a lightweight Windows app for local AI, coding, voice and Computer Use
 
 Read old chats, organise projects and dictate a draft before you load a language model. LocDex runs natively on Windows. Your model runs separately through [Basalt](https://github.com/jesdga95/basalt) or [Strata](https://github.com/Niko1221/Strata) and needs additional RAM or VRAM. [See how we measured memory and CPU use](docs/ARCHITECTURE.md#idle-memory-and-cpu).
 
-[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Bring your history](docs/FEATURES.md#bring-your-history) · [Screenshots](docs/SCREENSHOTS.md) · [Computer Use](docs/COMPUTER-USE.md) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
+[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Bring your history](docs/FEATURES.md#bring-your-history) · [Screenshots](docs/SCREENSHOTS.md) · [Computer Use](docs/COMPUTER-USE.md) · [Explore the features](docs/FEATURES.md) · [Build details](docs/BUILD.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
 
 ![LocDex Code with the Trail Atlas project, a coding conversation and a Summary panel showing progress, a reviewer and two output files](docs/screenshots/code.png)
 
@@ -89,7 +89,7 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.24.0** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
+The **v0.24.1** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
 
 Setup checks the PC for optional voice and browser components. Open **Settings → Help → System status** to check again or get missing components from Microsoft. Whisper needs Windows 11, a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements) and the Visual C++ x64 runtime. Dictation can also use an installed Windows speech recogniser. Spoken replies use Kokoro and require Visual C++ x64. Web research needs Microsoft Edge WebView2.
 

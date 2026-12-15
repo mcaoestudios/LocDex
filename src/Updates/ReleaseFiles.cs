@@ -11,6 +11,8 @@ internal static class Releases
     static Releases(){Web.DefaultRequestHeaders.UserAgent.ParseAdd("LocDex/0.21");}
     internal static async Task Fetch(string url,string dest,string checksum,long bytes,CancellationToken ct){
         if(checksum.Length!=64 || !checksum.All(Uri.IsHexDigit) || !url.StartsWith("https://github.com/",StringComparison.Ordinal))throw new InvalidDataException();
+        if(Path.GetFileName(dest)!=Setup)throw new InvalidDataException("Unexpected installer name.");
+        AppPaths.CheckParents(dest);
         using var result=await Web.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct);
         result.EnsureSuccessStatusCode();
         string pending=dest+"."+Guid.NewGuid().ToString("N")+".part";
@@ -29,6 +31,8 @@ internal static class Releases
                 if(total!=bytes || !Convert.ToHexString(hash.GetHashAndReset()).Equals(checksum,StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("SHA-256 verification failed. Download discarded.");
             }
+            AppPaths.CheckParents(dest);
+            AppPaths.NoLink(pending);
             File.Move(pending,dest,true);
         }finally{if(File.Exists(pending))File.Delete(pending);}
     }

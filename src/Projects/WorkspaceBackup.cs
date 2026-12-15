@@ -8,22 +8,27 @@ namespace LocDex;
 internal static class WorkspaceBackup
 {
     const string Manifest="LocDex-backup-v1.json";
+    static string Workspace(string home,string id)
+    {
+        if(!Guid.TryParseExact(id,"N",out var key) || !id.Equals(key.ToString("N"),StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Invalid workspace selection.");
+        var root=AppPaths.Child(home,"Workspaces",key.ToString("N"));
+        if(!File.Exists(AppPaths.Child(root,"workspace.json")))throw new IOException("Selected workspace is unavailable.");
+        return root;
+    }
+
     internal static string Active(string home){
-        var marker=Path.Combine(home,"active-workspace.txt");
+        var marker=AppPaths.Child(home,"active-workspace.txt");
         if(!File.Exists(marker))return home;
         var id=File.ReadAllText(marker);
         if(id=="original")return home;
-        if(!Guid.TryParseExact(id,"N",out _))throw new IOException("Invalid workspace selection.");
-        var root=Path.Combine(home,"Workspaces",id);
-        if(!File.Exists(Path.Combine(root,"workspace.json")))throw new IOException("Selected workspace is unavailable.");
-        return root;
+        return Workspace(home,id);
     }
     internal static void Select(string home,string id){
-        if(id!="original" && (!Guid.TryParseExact(id,"N",out _) || !File.Exists(Path.Combine(home,"Workspaces",id,"workspace.json"))))
-            throw new IOException("Workspace is unavailable.");
-        var marker=Path.Combine(home,"active-workspace.txt");
+        if(id!="original")Workspace(home,id);
+        var marker=AppPaths.Child(home,"active-workspace.txt");
         string temp=marker+"."+Guid.NewGuid().ToString("N");
-        File.WriteAllText(temp,id);
+        using(var writer=new StreamWriter(new FileStream(temp,FileMode.CreateNew,FileAccess.Write)))writer.Write(id);
         File.Move(temp,marker,true);
     }
     static void Check(string path){
@@ -35,8 +40,11 @@ internal static class WorkspaceBackup
     }
     // Enumerate only known local data directories. Manifest keys are never used as paths.
     internal static void Copy(string source,string memory,string target,bool restore){
-        Check(source);
-        if(Directory.Exists(target))throw new IOException("Choose a new backup location.");
+        AppPaths.CheckParents(source);
+        AppPaths.CheckParents(memory);
+        AppPaths.CheckParents(target);
+        target=Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+        if(Directory.Exists(target) || File.Exists(target))throw new IOException("Choose a new backup location.");
         var path=Path.Combine(source,"workspace.json");
         Check(path);
         var hashes=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -54,13 +62,14 @@ internal static class WorkspaceBackup
         var roots=new[]{(Path.Combine(source,"Attachments"),"Attachments"),(Path.Combine(source,"History"),"History"),
             (Path.Combine(memory,memoryKey),Path.Combine("Memory",memoryKey))};
         foreach(var (folder,_) in roots)
-            if(Path.GetFullPath(target).StartsWith(Path.GetFullPath(folder)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+            if(target.Equals(Path.GetFullPath(folder),StringComparison.OrdinalIgnoreCase) ||
+                target.StartsWith(Path.GetFullPath(folder)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Choose a destination outside the data being backed up.");
         void Transfer(string file,string relative){
             Check(file);
             var digest=Hash(file);
             if(expected!=null && expected.GetValueOrDefault(relative)!=digest)throw new IOException("Backup verification failed. "+relative);
-            var dest=Path.Combine(target,relative);
+            var dest=AppPaths.Child(target,relative.Split(Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
             File.Copy(file,dest);
             if(Hash(dest)!=digest)throw new IOException("Copy verification failed. "+relative);
@@ -78,7 +87,8 @@ internal static class WorkspaceBackup
         foreach(var (folder,relative) in roots)if(Directory.Exists(folder))Tree(folder,relative);
         Transfer(path,"workspace.json");
         if(expected==null){
-            File.WriteAllText(Path.Combine(target,Manifest),JsonSerializer.Serialize(hashes));
+            using var output=new FileStream(AppPaths.Child(target,Manifest),FileMode.CreateNew,FileAccess.Write);
+            JsonSerializer.Serialize(output,hashes);
             return;
         }
         if(hashes.Count!=expected.Count)throw new IOException("The backup is incomplete.");
@@ -89,14 +99,14 @@ internal static class WorkspaceBackup
         data.HistorySync.Startup=data.HistorySync.OnChat=data.HistorySync.OnLibrary=false;
         data.HistorySync.Minutes=0;
         data.CheckUpdates=data.CheckGitHub=data.AllowAutomationRequests=data.AllowResearchRequests=false;
-        File.WriteAllText(Path.Combine(target,"workspace.json"),JsonSerializer.Serialize(data));
+        File.WriteAllText(AppPaths.Child(target,"workspace.json"),JsonSerializer.Serialize(data));
     }
 }
 
 public partial class Shell
 {
     bool transferringWorkspace;
-    static string WorkspaceHome=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LocDex");
+    static string WorkspaceHome=>AppPaths.Home;
     void BackupOptions(){
         Option("Back up workspace","Copy saved chats, settings, attachments, imported history and project memory to a new unencrypted folder. Project files and models are excluded.","Back up…",()=>_=TransferWorkspace(false));
         Option("Restore workspace","Verify a trusted backup and use a separate copy on next launch. Reapprove launchers and review sync and web permissions afterwards.","Restore…",()=>_=TransferWorkspace(true));
@@ -120,7 +130,7 @@ public partial class Shell
             if(!PcSetup.Local(folder))throw new IOException("Choose a local folder on a fixed drive.");
             if(!Save())return;
             var id=Guid.NewGuid().ToString("N");
-            string dest=restore?Path.Combine(WorkspaceHome,"Workspaces",id):Path.Combine(folder,"LocDex backup "+DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss")+" "+id[..6]);
+            string dest=restore?AppPaths.Child(WorkspaceHome,"Workspaces",id):Path.Combine(folder,"LocDex backup "+DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss")+" "+id[..6]);
             var source=restore?folder:Path.GetDirectoryName(storage)!;
             var progress=new System.Windows.Window{
                 Title="LocDex workspace",Owner=this,Width=420,Height=120,ResizeMode=System.Windows.ResizeMode.NoResize,

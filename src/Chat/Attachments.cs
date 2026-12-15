@@ -69,11 +69,13 @@ public partial class Shell
             if (desktop.ClipboardImage() is { } bitmap)
             {
                 if (!FilesAllowed()) return true;
-                string temp=Path.Combine(Path.GetTempPath(),$"Picture-{Guid.NewGuid():N}.png");
+                var clipboard=AppPaths.Child(Path.GetDirectoryName(storage)!,"Clipboard");
+                Directory.CreateDirectory(clipboard);
+                string temp=AppPaths.Child(clipboard,$"Picture-{Guid.NewGuid():N}.png");
+                clipFiles.Add(temp);
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using (var stream = new FileStream(temp,FileMode.CreateNew)) encoder.Save(stream);
-                clipFiles.Add(temp);
                 AddFiles([temp]);
                 return true;
             }
@@ -86,7 +88,7 @@ public partial class Shell
     protected override void OnClosed(EventArgs e)
     {
         foreach (var temp in clipFiles)
-            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            try { AppPaths.CheckParents(temp);File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         base.OnClosed(e);
     }
     static BitmapImage? Thumbnail(string path,int width)
@@ -154,10 +156,10 @@ public partial class Shell
     void RollbackCopies(Turn turn)
     {
         if (turn.AttachmentId==null) return;
-        var folder=Path.Combine(FileRoot,turn.AttachmentId);
         try
         {
-            foreach (var name in turn.Files) File.Delete(Path.Combine(folder,name));
+            var folder=AppPaths.Child(FileRoot,turn.AttachmentId);
+            foreach (var name in turn.Files) File.Delete(AppPaths.Attachment(FileRoot,turn.AttachmentId,name));
             Directory.Delete(folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -169,12 +171,12 @@ public partial class Shell
         if(chat.Temporary || !library.AllowFiles){desktop.Notice(this,"Attachments unavailable for this chat.","Attachments");return null;}
         var id=Guid.NewGuid().ToString("N");
         var turn=new Turn(text.Trim(),sources.Select(f=>Path.GetFileName(f)).ToArray(),id);
-        string folder=Path.Combine(FileRoot,id);
         try
         {
             await Task.Run(()=>{
+                var folder=AppPaths.Child(FileRoot,id);
                 Directory.CreateDirectory(folder);
-                foreach (string file in sources) File.Copy(file,Path.Combine(folder,Path.GetFileName(file)));
+                foreach (string file in sources) File.Copy(file,AppPaths.Attachment(FileRoot,id,Path.GetFileName(file)));
             });
             return turn;
         }
@@ -189,7 +191,9 @@ public partial class Shell
     {
         if (!Guid.TryParseExact(turn.AttachmentId,"N",out _) || name!=Path.GetFileName(name) || name.Contains(':'))
             return new TextBlock { Text=name+" · filename only" };
-        string path=Path.Combine(FileRoot,turn.AttachmentId!,name);
+        string path;
+        try{path=AppPaths.Attachment(FileRoot,turn.AttachmentId,name);}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){return new TextBlock {Text="Attachment unavailable"};}
         if (!File.Exists(path)) return new TextBlock { Text=name+" · missing" };
         Button? chip=null;
         chip=FileChip(path,() => {

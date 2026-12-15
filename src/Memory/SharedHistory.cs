@@ -69,6 +69,7 @@ internal sealed partial class ArchiveStore
 
     internal string ExportText(string root,string origin,string project,(ArchiveEntry Chat,int Number)[] chats)
     {
+        AppPaths.CheckParents(root);
         Directory.CreateDirectory(root);
 
         var work=Path.Combine(root,".pending-"+Guid.NewGuid().ToString("N"));
@@ -132,6 +133,7 @@ internal static class SharedHistory
         var newest=new Dictionary<string,Transcript>();
         try
         {
+            AppPaths.CheckParents(root);
             foreach(var dir in Directory.EnumerateDirectories(root,"*",Options))
             {
                 if(Path.GetFileName(dir).StartsWith(".pending-",StringComparison.Ordinal))continue;
@@ -158,6 +160,7 @@ internal static class SharedHistory
         {
             try
             {
+                AppPaths.CheckParents(doc.File);
                 using var input=File.OpenText(doc.File);
                 input.ReadLine();input.ReadLine();input.ReadLine();
                 int titleScore=keys.Count(t=>doc.Title.Contains(t,StringComparison.OrdinalIgnoreCase));

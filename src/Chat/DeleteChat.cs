@@ -92,7 +92,7 @@ public partial class Shell
                 {
                     if(string.IsNullOrWhiteSpace(name) || name!=Path.GetFileName(name) || name.EndsWith('.') ||
                        name.EndsWith(' ') || name.IndexOfAny(Path.GetInvalidFileNameChars())>=0){complete=false;continue;}
-                    File.Delete(Path.Combine(folder,name));
+                    File.Delete(AppPaths.Attachment(FileRoot,group.Key,name));
                 }
                 // Never remove unlisted files, including work added to the folder later.
                 if(!Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder);

@@ -56,7 +56,7 @@ internal class ArchiveIndex
 
 internal sealed partial class ArchiveStore(string folder,string source)
 {
-    readonly string path=Path.Combine(folder,source+".zip");
+    string path=>AppPaths.Child(folder,source+".zip");
     static string Key(string id)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))+".json";
     static T Read<T>(ZipArchive zip,string name)
     {
@@ -93,6 +93,7 @@ internal sealed partial class ArchiveStore(string folder,string source)
             live=transient;
             return Index();
         }
+        AppPaths.CheckParents(folder);
         Directory.CreateDirectory(folder);
         string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try
@@ -237,7 +238,7 @@ internal sealed partial class ArchiveStore(string folder,string source)
     {
         try
         {
-            var store=new ArchiveStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LocDex","History"),"Codex");
+            var store=new ArchiveStore(AppPaths.Child(AppPaths.Home,"History"),"Codex");
             var index=store.Sync();
             Console.WriteLine($"Saved {index.Chats.Count} threads, {index.Chats.Values.Count(c=>c.Archived)} archived, {index.Chats.Values.Count(c=>c.Count==0)} empty, {index.Chats.Values.Sum(c=>c.Count)} messages, {index.Projects.Count} groups.");
             return 0;

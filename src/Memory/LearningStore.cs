@@ -11,7 +11,7 @@ public partial class Shell
     string? memoryError;
     readonly HashSet<string> damagedMemory=[];
     record LearnedEntry(Guid Source,LearnedNote Note);
-    string NotePath(string scope)=>Path.Combine(memoryRoot,library.MemoryStore.ToString("N"),
+    string NotePath(string scope)=>AppPaths.Child(memoryRoot,library.MemoryStore.ToString("N"),
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scope)))+".json");
 
     void RestoreLearning(Library target)

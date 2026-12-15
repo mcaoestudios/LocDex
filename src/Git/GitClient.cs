@@ -12,6 +12,10 @@ internal static class GitClient
     internal static bool AllowTestFiles;
 #endif
     internal static string? Find(){
+        using var git=OpenVerified();
+        return git?.PathName;
+    }
+    internal static TrustedGit? OpenVerified(){
         IEnumerable<string> Locations(){
             foreach(var hive in new[]{Registry.CurrentUser,Registry.LocalMachine}){
                 string? path=null;
@@ -22,8 +26,11 @@ internal static class GitClient
             yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Git","cmd");
             foreach(var dir in (Environment.GetEnvironmentVariable("PATH")??"").Split(';'))yield return dir.Trim(' ','"');
         }
-        return Locations().Where(p=>Path.IsPathFullyQualified(p) && !p.StartsWith('\\'))
-            .Select(p=>Path.Combine(p,"git.exe")).FirstOrDefault(File.Exists);
+        foreach(var location in Locations().Distinct(StringComparer.OrdinalIgnoreCase)){
+            if(!Path.IsPathFullyQualified(location) || location.StartsWith('\\'))continue;
+            if(TrustedGit.Resolve(Path.Combine(location,"git.exe")) is {} verified)return verified;
+        }
+        return null;
     }
     internal static string Redact(string text){
         text=Regex.Replace(text,@"(?i)(https?://)[^/\s]+@","$1[hidden]@");
@@ -40,8 +47,8 @@ internal static class GitClient
     }
     internal static async Task<string> Run(string root,string[] args,bool setup=false,bool network=false,CancellationToken ct=default){
         if(!setup && !Path.Exists(Path.Combine(root,".git")))throw new IOException("Open a repository root or initialise this project first.");
-        var exe=Find()??throw new IOException("Install Git for Windows, then reopen Settings → Git.");
-        var info=new ProcessStartInfo(exe){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
+        using var exe=OpenVerified()??throw new IOException("Install a signed copy of Git for Windows, then reopen Settings → Git.");
+        var info=new ProcessStartInfo(exe.PathName){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
         foreach(var key in info.Environment.Keys.Where(k=>k.StartsWith("GIT_",StringComparison.OrdinalIgnoreCase) || k.StartsWith("GCM_",StringComparison.OrdinalIgnoreCase)).ToArray())info.Environment.Remove(key);

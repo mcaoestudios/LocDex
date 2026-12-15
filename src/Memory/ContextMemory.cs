@@ -46,7 +46,9 @@ internal static class ContextMemory
                 foreach(var name in t.Files)
                 {
                     if(name!=Path.GetFileName(name) || name.Contains(':'))continue;
-                    var file=new FileInfo(Path.Combine(root,t.AttachmentId!,name));
+                    FileInfo file;
+                    try{file=new FileInfo(AppPaths.Attachment(root,t.AttachmentId,name));}
+                    catch(Exception e) when(e is IOException or UnauthorizedAccessException){continue;}
                     if(file.Exists)remaining-=file.Extension.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp"
                         ?2048:Math.Min(262144,file.Length);
                 }

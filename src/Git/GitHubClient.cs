@@ -25,8 +25,8 @@ internal sealed class GitHubClient : IDisposable
         return match.Groups[1].Value+"/"+match.Groups[2].Value;
     }
     internal async Task<string> Account(CancellationToken ct){
-        var exe=GitClient.Find()??throw new IOException("Install Git for Windows with Git Credential Manager.");
-        var info=new ProcessStartInfo(exe){WorkingDirectory=Environment.SystemDirectory,UseShellExecute=false,CreateNoWindow=true,
+        using var exe=GitClient.OpenVerified()??throw new IOException("Install Git for Windows with Git Credential Manager.");
+        var info=new ProcessStartInfo(exe.PathName){WorkingDirectory=Environment.SystemDirectory,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
         foreach(string key in info.Environment.Keys.Where(k=>k.StartsWith("GIT_",StringComparison.OrdinalIgnoreCase)||k.StartsWith("GCM_",StringComparison.OrdinalIgnoreCase)).ToArray())info.Environment.Remove(key);
         info.Environment["GCM_INTERACTIVE"]="never";

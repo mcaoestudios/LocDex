@@ -165,10 +165,8 @@ internal sealed class ProjectEvidence(HashSet<string> granted,CancellationToken 
     }
     async Task ReadGit(string root,string kind,string title,string[] args)
     {
-        string? git=(Environment.GetEnvironmentVariable("PATH")??"").Split(';')
-            .Where(p=>Path.IsPathFullyQualified(p) && !p.StartsWith('\\')).Select(p=>Path.Combine(p,"git.exe")).FirstOrDefault(File.Exists);
-        if(git==null)throw new IOException("Git is unavailable.");
-        var info=new ProcessStartInfo(git){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
+        using var git=GitClient.OpenVerified()??throw new IOException("A verified Git for Windows installation is required.");
+        var info=new ProcessStartInfo(git.PathName){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardOutput=true,RedirectStandardError=true};
         foreach(var key in info.Environment.Keys.Where(k=>k.StartsWith("GIT_",StringComparison.OrdinalIgnoreCase)).ToArray())info.Environment.Remove(key);
         info.Environment["GIT_CONFIG_GLOBAL"]="NUL";
