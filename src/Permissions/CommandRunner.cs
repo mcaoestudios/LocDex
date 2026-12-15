@@ -8,9 +8,9 @@ namespace LocDex;
 internal static class CommandRunner
 {
     static readonly string PowerShell=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
-    static async Task<FileStream> OpenSandbox(CancellationToken ct)
+    static async Task<FileStream> OpenSandbox(string path,CancellationToken ct)
     {
-        var path=AppPaths.Child(AppPaths.Home,"Runtime","0.177.4","codex.exe");
+        AppPaths.CheckParents(path);
         if(!File.Exists(path))throw new InvalidDataException("LocDex sandbox missing. Run Install-Sandbox.ps1 to repair it.");
         var stream=File.OpenRead(path);
         try{
@@ -125,8 +125,9 @@ internal static class CommandRunner
         if(!PcSetup.Local(cwd) || !Directory.Exists(cwd))throw new IOException("Choose a local project folder.");
         cwd=Path.GetFullPath(cwd);
         // Keep the verified file read-locked through launch, including concurrent commands.
-        using var sandbox=unrestricted?null:await OpenSandbox(token);
-        var info=ProcessInfo(unrestricted?PowerShell:sandbox!.Name,cwd);
+        var executable=unrestricted?PowerShell:AppPaths.Child(AppPaths.Home,"Runtime","0.177.4","codex.exe");
+        using var sandbox=unrestricted?null:await OpenSandbox(executable,token);
+        var info=ProcessInfo(executable,cwd);
         if(!unrestricted)
         {
             info.Environment["CODEX_HOME"]=Directory.CreateDirectory(AppPaths.Child(AppPaths.Home,"Sandbox")).FullName;
