@@ -1,0 +1,470 @@
+<Window x:Class="LocDex.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LocDex" Title="LocDex" Width="1220" Height="800"
+ MinWidth="600" MinHeight="460" WindowStartupLocation="CenterScreen" Background="#181818"
+ Foreground="#F3F3F3" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
+ TextOptions.TextFormattingMode="Ideal" PreviewKeyDown="Shortcut">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="12" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="DialogControls.xaml"/>
+    <ResourceDictionary Source="SidebarMenu.xaml"/>
+   </ResourceDictionary.MergedDictionaries>
+  <SolidColorBrush x:Key="Muted" Color="#A5A5A5"/>
+  <Style x:Key="CallControl" TargetType="Button">
+   <Setter Property="Width" Value="50"/><Setter Property="Height" Value="50"/>
+   <Setter Property="Margin" Value="6,0"/><Setter Property="Background" Value="#303032"/>
+   <Setter Property="Foreground" Value="White"/><Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
+   <Setter Property="FontSize" Value="20"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Grid>
+       <Ellipse Fill="{TemplateBinding Background}"/>
+       <Ellipse x:Name="Highlight" Fill="White" Opacity="0"/>
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Highlight" Property="Opacity" Value="0.12"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Highlight" Property="Opacity" Value="0.16"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Highlight" Property="Opacity" Value="0.25"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="ToolCard" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Card" Background="{TemplateBinding Background}" CornerRadius="17" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#303030"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="ChatText" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="TextBlock.LineHeight" Value="21"/>
+   <Setter Property="TextBlock.LineStackingStrategy" Value="BlockLineHeight"/>
+  </Style>
+  </ResourceDictionary>
+ </Window.Resources>
+ <Grid>
+ <Grid x:Name="Root" AllowDrop="True" PreviewDragOver="DragFiles" PreviewDrop="DropFiles">
+  <Grid.ColumnDefinitions><ColumnDefinition x:Name="Rail" Width="260"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <DockPanel Background="#131313" x:Name="Sidebar" LastChildFill="True">
+   <Border Height="48" DockPanel.Dock="Top"/>
+   <Button DockPanel.Dock="Bottom" Margin="8,4,8,10" Height="42" HorizontalContentAlignment="Left" Click="ProfileMenu">
+    <StackPanel Orientation="Horizontal">
+     <Border x:Name="Avatar" CornerRadius="14" Background="#625095" Width="28" Height="28"><TextBlock Text="L" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/></Border>
+     <TextBlock Text="LocDex" Margin="10,0" VerticalAlignment="Center"/><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE70D;" FontSize="11" VerticalAlignment="Center"/>
+    </StackPanel>
+   </Button>
+   <StackPanel DockPanel.Dock="Top" Margin="8,0">
+    <Button x:Name="ModePicker" Click="ModeMenu" ToolTip="Switch mode" Margin="0,0,0,6" HorizontalContentAlignment="Stretch">
+     <DockPanel>
+      <TextBlock FontFamily="Segoe Fluent Icons" FontSize="12" Text="&#xE70D;" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+      <TextBlock x:Name="ModeIcon" FontFamily="Segoe Fluent Icons" Width="27" FontSize="16" VerticalAlignment="Center"/>
+      <TextBlock x:Name="ModeText" FontWeight="SemiBold"/>
+     </DockPanel>
+    </Button>
+    <StackPanel x:Name="Nav"/>
+   <StackPanel x:Name="ArchiveNav" Visibility="Collapsed">
+    <Button x:Name="SyncHistory" Click="SyncArchive" HorizontalContentAlignment="Left"/>
+    <Border Background="#272727" CornerRadius="9" Padding="8,5" Margin="4">
+     <Grid>
+      <TextBlock x:Name="HistoryHint" Text="Filter projects and chats" Foreground="#AAA" IsHitTestVisible="False"/>
+      <TextBox x:Name="ArchiveQuery" TextChanged="FilterArchive" ToolTip="Filter projects and chats"/>
+     </Grid>
+    </Border>
+   </StackPanel>
+    <DockPanel Margin="9,16,0,2">
+     <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE710;" x:Name="AddFolder" ToolTip="Add new project" Click="ProjectMenu"/>
+     <TextBlock x:Name="HistoryTitle" Text="Projects" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12" FontWeight="SemiBold"/>
+    </DockPanel>
+   </StackPanel>
+   <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,0"><StackPanel x:Name="History"/></ScrollViewer>
+  </DockPanel>
+  <GridSplitter x:Name="SidebarSplitter" Panel.ZIndex="1" Width="6" Margin="0,46,0,0" HorizontalAlignment="Right"
+      ResizeDirection="Columns" ResizeBehavior="CurrentAndNext" Cursor="SizeWE"
+      Visibility="{Binding Visibility, ElementName=Sidebar}" AutomationProperties.Name="Resize sidebar"
+      DragCompleted="SidebarResizeCompleted" KeyUp="SidebarResizeKeyUp">
+   <GridSplitter.Template>
+    <ControlTemplate TargetType="GridSplitter">
+     <Grid Background="Transparent">
+      <Border x:Name="Edge" Width="2" HorizontalAlignment="Right"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="Background" Value="#666666"/></Trigger>
+      <Trigger Property="IsDragging" Value="True"><Setter TargetName="Edge" Property="Background" Value="#999999"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="Background" Value="#999999"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </GridSplitter.Template>
+  </GridSplitter>
+  <DockPanel Grid.ColumnSpan="2" Panel.ZIndex="2" Height="46" VerticalAlignment="Top" LastChildFill="False">
+   <StackPanel Orientation="Horizontal" Margin="9,0" WindowChrome.IsHitTestVisibleInChrome="True">
+    <Button Style="{StaticResource Icon}" Content="&#xE700;" x:Name="Hamburger" ToolTip="Menu" Click="MainMenu"/>
+    <Button Style="{StaticResource Icon}" Content="&#xE89F;" ToolTip="Toggle sidebar (Ctrl+B)" Click="Toggle"/>
+    <Button Style="{StaticResource Icon}" x:Name="Back" Content="&#xE72B;" ToolTip="Back" Click="Navigate"/>
+    <Button Style="{StaticResource Icon}" x:Name="Forward" Content="&#xE72A;" ToolTip="Forward" Click="Navigate"/>
+   </StackPanel>
+   <StackPanel x:Name="MenuBar" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True"/>
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+    <Button Style="{StaticResource Icon}" Content="&#xE713;" ToolTip="Settings (Ctrl+,)" Click="OpenSettings" Margin="0,0,8,0"/>
+    <Button Style="{StaticResource Icon}" Width="46" FontSize="10" Content="&#xE921;" ToolTip="Minimise" Click="Minimise"/>
+    <Button Style="{StaticResource Icon}" Width="46" FontSize="10" x:Name="Max" Content="&#xE922;" ToolTip="Maximise or restore" Click="Maximise"/>
+    <Button Style="{StaticResource Icon}" Width="46" FontSize="10" Content="&#xE8BB;" ToolTip="Close" Click="ExitApp"/>
+   </StackPanel>
+  </DockPanel>
+  <DockPanel x:Name="Desk" Grid.Column="1" Margin="0,46,0,0">
+   <DockPanel DockPanel.Dock="Top" Margin="10,0,12,4" MinHeight="36">
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Top">
+    <Button ToolTip="Tasks" Click="TasksClick" AutomationProperties.Name="Tasks">
+     <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE9D5;"/><TextBlock x:Name="TaskCount" FontSize="12"/></StackPanel>
+    </Button>
+    <Button x:Name="TabSwitch" Style="{StaticResource Icon}" Click="TabsClick" ToolTip="Show tabs" AutomationProperties.Name="Show tabs">
+     <Path Stroke="#EAEAEA" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M2,5 H16 Q18,5 18,7 V16 Q18,18 16,18 H2 Q0,18 0,16 V7 Q0,5 2,5 Z M3,2 H15 M6,5 V9 M0,9 H18"/>
+    </Button>
+    <Button Style="{StaticResource Icon}" x:Name="SummaryButton" Click="SummaryClick" ToolTip="Summary" AutomationProperties.Name="Summary">
+     <Path Stroke="#EAEAEA" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,4 H9 M1,9 H16 M1,14 H11 M14,0 L15,3 L18,4 L15,5 L14,8 L13,5 L10,4 L13,3 Z"/>
+    </Button>
+    <Button Style="{StaticResource Icon}" Click="ShareClick" ToolTip="Share" AutomationProperties.Name="Share">
+     <Path Stroke="#EAEAEA" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M8,11 V0 M3.5,4.5 L8,0 L12.5,4.5 M0,8 V15 Q0,17 2,17 H14 Q16,17 16,15 V8"/>
+    </Button>
+    <Button x:Name="MonitorButton" Style="{StaticResource Icon}" Click="ToggleMonitor" ToolTip="Show local monitor" AutomationProperties.Name="Local monitor">
+     <Path Data="M1,9 H5 L8,2 L12,16 L15,9 H19" Stroke="#EEEEEE" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+    </Button>
+    </StackPanel>
+    <TextBlock x:Name="ConversationTitle" Margin="8,6,12,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <Border x:Name="MonitorPane" DockPanel.Dock="Right" Width="360" Visibility="Collapsed" Background="#181818" BorderBrush="#323232" BorderThickness="1,0,0,0"/>
+   <Border x:Name="SummaryPane" DockPanel.Dock="Right" Width="336" Margin="0,0,10,10" Visibility="Collapsed"
+           Background="#1F1F1F" BorderBrush="#333333" BorderThickness="1" CornerRadius="16">
+    <DockPanel Margin="14,10,10,10">
+     <DockPanel DockPanel.Dock="Top" Margin="2,0,0,6">
+      <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Click="SummaryClick" Content="&#xE711;" ToolTip="Close summary (Esc)"/>
+      <Button x:Name="PinSummary" DockPanel.Dock="Right" Style="{StaticResource Icon}" Click="TogglePinned" ToolTip="Pin summary" Content="&#xE718;"/>
+      <TextBlock Text="Summary" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+     </DockPanel>
+     <ScrollViewer x:Name="SummaryScroll" VerticalScrollBarVisibility="Auto">
+      <StackPanel x:Name="SummaryBody" Margin="2,0,6,8"/>
+     </ScrollViewer>
+    </DockPanel>
+   </Border>
+   <Grid x:Name="SplitHost" SizeChanged="SplitResized">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition x:Name="ChatColumn" Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition x:Name="ContentColumn" Width="0"/>
+    </Grid.ColumnDefinitions>
+    <GridSplitter x:Name="Divider" Grid.Column="1" Visibility="Collapsed" Width="5" Background="Transparent"
+        ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch" DragCompleted="SplitMoved"/>
+    <Border Grid.Column="2" x:Name="ContentPane" Visibility="Collapsed" Background="#181818" BorderBrush="#303030" BorderThickness="1,0,0,0">
+     <DockPanel>
+      <Border DockPanel.Dock="Top" BorderBrush="#373737" BorderThickness="0,0,0,1" Padding="9,8" MinHeight="50">
+       <DockPanel>
+        <Button DockPanel.Dock="Right" x:Name="HideContent" Style="{StaticResource Icon}" Background="#2A2A2A" Click="HideContentClick" ToolTip="Hide tabs">
+         <Path Stroke="#EAEAEA" StrokeThickness="1.3" StrokeLineJoin="Round" Data="M3,0 H13 Q16,0 16,3 V11 Q16,14 13,14 H3 Q0,14 0,11 V3 Q0,0 3,0 Z M11,0 V14"/>
+        </Button>
+        <Button DockPanel.Dock="Right" x:Name="FullView" Style="{StaticResource Icon}" Content="&#xE740;" ToolTip="Enter full view" Click="ExpandContent" Margin="0,0,5,0"/>
+        <Button DockPanel.Dock="Right" x:Name="NewContent" Style="{StaticResource Icon}" Content="&#xE710;" Click="AddContent" ToolTip="New tab (Ctrl+T)"/>
+        <ScrollViewer x:Name="TabScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto">
+         <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+        </ScrollViewer>
+       </DockPanel>
+      </Border>
+      <ContentControl x:Name="TabPage" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+     </DockPanel>
+    </Border>
+   <Grid x:Name="Workspace" Margin="0,0,0,16">
+   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Grid x:Name="VoiceStage" Grid.RowSpan="2" Panel.ZIndex="10" Background="#181818" Visibility="Collapsed" ClipToBounds="True"
+         KeyboardNavigation.TabNavigation="Cycle" IsVisibleChanged="VoiceStageChanged">
+    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <Grid Width="460" Height="460">
+      <local:VoiceOrb x:Name="Orb" Width="460" Height="460" IsHitTestVisible="False"
+                      AutomationProperties.Name="{Binding Text, ElementName=VoiceStatus}" AutomationProperties.LiveSetting="Polite"/>
+     </Grid>
+    </Viewbox>
+    <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,4,0,24">
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+      <Button x:Name="OrbAudio" Style="{StaticResource CallControl}" Content="{Binding Content, ElementName=VoiceAudio}" ToolTip="{Binding ToolTip, ElementName=VoiceAudio}" Click="MuteOutput" AutomationProperties.Name="{Binding ToolTip, ElementName=VoiceAudio}"/>
+      <Button x:Name="OrbMic" Style="{StaticResource CallControl}" Content="{Binding Content, ElementName=DictateButton}" ToolTip="{Binding ToolTip, ElementName=DictateButton}" Click="DictateClick" AutomationProperties.Name="{Binding ToolTip, ElementName=DictateButton}"/>
+      <Button x:Name="OrbSkip" Style="{StaticResource CallControl}" Content="&#xE893;" ToolTip="Skip reply" AutomationProperties.Name="Skip reply" Visibility="{Binding Visibility, ElementName=VoiceSkip}" Click="SkipSpeech"/>
+      <Button x:Name="OrbEnd" Style="{StaticResource CallControl}" Background="#C9434D" ToolTip="End voice chat (Esc)" AutomationProperties.Name="End voice chat" Click="EndVoice">
+       <Path Data="M5,5 L19,19 M19,5 L5,19" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24"/>
+      </Button>
+     </StackPanel>
+    </StackPanel>
+   </Grid>
+   <DockPanel Grid.Row="0" x:Name="FindBar" MaxWidth="800" Margin="24,0" VerticalAlignment="Top" Height="36" Panel.ZIndex="2" Background="#252525" Visibility="Collapsed">
+    <Button DockPanel.Dock="Right" Content="×" Click="CloseFind" ToolTip="Close find"/>
+    <Button DockPanel.Dock="Right" Content="↓" Click="FindNext" ToolTip="Find next"/>
+    <Button DockPanel.Dock="Right" Content="↑" Click="FindPrevious" ToolTip="Find previous"/>
+    <TextBlock DockPanel.Dock="Right" x:Name="MatchCount" Foreground="#BBBBBB" VerticalAlignment="Center"/>
+    <TextBox x:Name="FindText" Padding="10,6" TextChanged="FindChanged" ToolTip="Find in chat"/>
+   </DockPanel>
+   <ScrollViewer x:Name="Conversation" ScrollChanged="ConversationScrolled" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+    <StackPanel x:Name="Messages" MaxWidth="800">
+     <StackPanel.Style>
+      <Style TargetType="StackPanel">
+       <Setter Property="Margin" Value="24,20,24,16"/>
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=Conversation}" Value="Visible">
+         <Setter Property="Margin" Value="24,20,12,16"/>
+        </DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </StackPanel.Style>
+    </StackPanel>
+   </ScrollViewer>
+   <Button x:Name="JumpToBottom" Visibility="Collapsed" Click="JumpToLatest"
+           HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12"
+           Width="34" Height="34" Panel.ZIndex="1" Cursor="Hand"
+           AutomationProperties.Name="Scroll to bottom" ToolTip="Scroll to bottom">
+    <Button.Template>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Circle" Background="#282828" BorderBrush="#484848" BorderThickness="1" CornerRadius="17">
+       <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#F3F3F3" StrokeThickness="1.6"
+             StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+             Data="M7,0 L7,14 M1,8 L7,14 L13,8"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Circle" Property="Background" Value="#393939"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Circle" Property="Background" Value="#454545"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Button.Template>
+   </Button>
+   <StackPanel x:Name="Home" MaxWidth="800" VerticalAlignment="Center" Margin="24,0,24,68">
+    <WrapPanel x:Name="Hero" HorizontalAlignment="Center" Margin="0,0,0,22">
+     <TextBlock x:Name="Heading" Text="What should we build in" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     <Button x:Name="ProjectPicker" Click="Pick" Height="44" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource Muted}">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock x:Name="Project" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
+       <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="8,6,0,0" VerticalAlignment="Center"/>
+      </StackPanel>
+     </Button>
+    </WrapPanel>
+    <Border x:Name="SourceUpdate" Background="#282828" CornerRadius="12" Visibility="Collapsed" Padding="12,6" Margin="0,0,0,8">
+     <DockPanel>
+      <Button x:Name="ReviewUpdate" DockPanel.Dock="Right" Click="ReviewSourceUpdate" Content="Review" Margin="10,0,0,0"/>
+      <TextBlock x:Name="SourceUpdateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+     </DockPanel>
+    </Border>
+    <Border x:Name="Composer" CornerRadius="22" Background="#212121" BorderBrush="#383838" BorderThickness="1" Padding="9">
+     <StackPanel>
+      <ScrollViewer MaxHeight="94" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="Attachments"/></ScrollViewer>
+      <DockPanel x:Name="VoiceBar" Visibility="Collapsed" Margin="6,0,3,4">
+       <Button DockPanel.Dock="Right" x:Name="VoiceEnd" Content="End" Click="EndVoice" ToolTip="End voice session (Esc)"/>
+       <Button DockPanel.Dock="Right" x:Name="VoiceCancel" Content="Cancel" Click="CancelVoice" ToolTip="Cancel dictation (Esc)"/>
+       <Button DockPanel.Dock="Right" x:Name="VoiceAudio" Style="{StaticResource Icon}" Content="&#xE767;" Click="MuteOutput" ToolTip="Mute voice audio"/>
+       <Button DockPanel.Dock="Right" x:Name="VoiceSkip" Content="Skip" Click="SkipSpeech" Visibility="Collapsed" ToolTip="Skip playback and listen again"/>
+       <ProgressBar DockPanel.Dock="Left" x:Name="MicLevel" Width="42" Height="4" Margin="0,0,10,0" Maximum="100" Background="#444" Foreground="#B5E0CB" BorderThickness="0"/>
+       <TextBlock x:Name="VoiceStatus" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <Grid Margin="7,6,7,8" MinHeight="45">
+       <TextBlock x:Name="Hint" Text="Ask LocDex to do anything" FontSize="{Binding FontSize, ElementName=Prompt}" Margin="2,0" Foreground="{StaticResource Muted}" IsHitTestVisible="False"/>
+       <TextBox x:Name="Prompt" Style="{StaticResource ChatText}" MaxHeight="140" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextChanged="Edited" PreviewKeyDown="Enter"/>
+      </Grid>
+      <DockPanel LastChildFill="False">
+       <Button Style="{StaticResource Icon}" x:Name="AddButton" Content="&#xE710;" ToolTip="Add files or context" Click="AddMenu"/>
+       <Button DockPanel.Dock="Right" x:Name="Send" IsEnabled="False" Style="{StaticResource Icon}" ToolTip="Save prompt locally (Enter)" Click="Submit">
+        <Border Width="30" Height="30" CornerRadius="15" Background="#F3F3F3"><TextBlock x:Name="SendGlyph" Text="&#xE74A;" FontSize="16" Foreground="#181818" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       </Button>
+       <Button DockPanel.Dock="Right" x:Name="TalkButton" Style="{StaticResource Icon}" ToolTip="Start voice conversation" Click="TalkClick" AutomationProperties.Name="Voice conversation">
+        <Path Data="M2,9 V15 M7,5 V19 M12,2 V22 M17,6 V18 M22,9 V15" Stroke="#EEE" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24"/>
+       </Button>
+       <Button DockPanel.Dock="Right" x:Name="DictateButton" Style="{StaticResource Icon}" Content="&#xE720;" ToolTip="Dictate (Ctrl+Shift+D)" Click="DictateClick" AutomationProperties.Name="Dictate"/>
+       <Button x:Name="EnginePower" DockPanel.Dock="Left" Click="EngineClick" Content="Start AI" Padding="7,0" ToolTip="Start AI" Foreground="{StaticResource Muted}"/>
+       <Button x:Name="ModelButton" MaxWidth="205" Content="No model  &#x2304;" ToolTip="Model status" Click="Model" Foreground="{StaticResource Muted}"/>
+      </DockPanel>
+     </StackPanel>
+    </Border>
+    <DockPanel LastChildFill="False" Margin="4,4,0,0">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="Meters">
+      <Button Style="{StaticResource Icon}" x:Name="ContextMeter" ToolTip="Context window · No model connected" Click="ContextInfo"><Grid><Ellipse Width="16" Height="16" Stroke="#555" StrokeThickness="2"/><Ellipse Width="16" Height="16" Stroke="#8F8F8F" StrokeThickness="2" StrokeDashArray="8 1 4 1"/></Grid></Button>
+      <Button Style="{StaticResource Icon}" x:Name="CacheMeter" ToolTip="Prompt cache · No data" Click="CacheInfo"><Grid><Ellipse Width="16" Height="16" Stroke="#555" StrokeThickness="2"/><Ellipse Width="16" Height="16" Stroke="#8F8F8F" StrokeThickness="2" StrokeDashArray="2 1"/></Grid></Button>
+     </StackPanel>
+     <Button x:Name="Access" Click="AccessMenu" FontSize="12" Foreground="{StaticResource Muted}" ToolTip="Project permissions">
+      <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xEA18;" Margin="0,2,6,0"/><TextBlock x:Name="AccessText"/><TextBlock FontFamily="Segoe Fluent Icons" FontSize="10" Margin="6,4,0,0" Text="&#xE70D;"/></StackPanel>
+     </Button>
+     <Button x:Name="WebButton" Click="BrowserSettings" FontSize="12" ToolTip="AI browser permissions"/>
+     <Button x:Name="LocalButton" Click="LocationMenu" ToolTip="Choose where to run this chat" FontSize="12" Foreground="{StaticResource Muted}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE7F8;" Margin="0,2,6,0"/><TextBlock Text="Local"/></StackPanel></Button>
+     <Button x:Name="FolderButton" Click="Pick" FontSize="12" Foreground="{StaticResource Muted}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" Margin="0,2,6,0"/><TextBlock x:Name="Folder" MaxWidth="260" TextTrimming="CharacterEllipsis"/></StackPanel></Button>
+    </DockPanel>
+   </StackPanel>
+  </Grid>
+  </Grid>
+  </DockPanel>
+  <DockPanel x:Name="ArchiveView" Grid.Column="1" Margin="0,46,0,0" Background="#181818" Visibility="Collapsed">
+   <DockPanel DockPanel.Dock="Top" Margin="18,4,12,6">
+    <Button DockPanel.Dock="Right" Content="×" ToolTip="Close history" Click="CloseArchive"/>
+    <Button DockPanel.Dock="Right" x:Name="ContinueHistory" Content="Continue in LocDex Chat" Click="ContinueArchive" Visibility="Collapsed"/>
+    <Button DockPanel.Dock="Right" x:Name="ContinueCode" Content="Continue in Code" Click="ContinueArchive" Visibility="Collapsed"/>
+    <TextBlock x:Name="ArchiveTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+   </DockPanel>
+   <TextBlock x:Name="ArchiveStatus" DockPanel.Dock="Top" Margin="20,2,20,12" Foreground="#AAA" TextWrapping="Wrap"/>
+   <Border x:Name="RangePanel" DockPanel.Dock="Top" Visibility="Collapsed" Background="#222" CornerRadius="10" Margin="16,0,16,8" Padding="10,6">
+    <StackPanel>
+     <WrapPanel>
+      <WrapPanel.Resources>
+       <Style TargetType="RadioButton">
+        <Setter Property="Foreground" Value="#EEE"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="4,6,14,6"/>
+       </Style>
+      </WrapPanel.Resources>
+      <RadioButton x:Name="RangeAll" Content="Entire conversation" Checked="RangeChanged"/>
+      <RadioButton x:Name="RangeLast" Content="Last 40 messages" Checked="RangeChanged"/>
+      <RadioButton x:Name="RangeCustom" Content="Custom range" Checked="RangeChanged"/>
+     </WrapPanel>
+     <WrapPanel x:Name="RangeInputs" Visibility="Collapsed">
+      <WrapPanel.Resources>
+       <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Width" Value="70"/><Setter Property="Margin" Value="6,2,10,2"/>
+        <Setter Property="Background" Value="#383838"/><Setter Property="Padding" Value="6,4"/>
+       </Style>
+      </WrapPanel.Resources>
+      <TextBlock Text="From" VerticalAlignment="Center"/>
+      <TextBox x:Name="RangeStart" AutomationProperties.Name="First message" TextChanged="RangeChanged"/>
+      <TextBlock Text="To" VerticalAlignment="Center"/>
+      <TextBox x:Name="RangeEnd" AutomationProperties.Name="Last message" TextChanged="RangeChanged"/>
+      <TextBlock Text="Or drag across messages" VerticalAlignment="Center" Foreground="#BBB"/>
+     </WrapPanel>
+     <WrapPanel>
+      <TextBlock x:Name="RangeCount" Margin="4,0,12,0" VerticalAlignment="Center"/>
+      <Button x:Name="RangeApply" Click="CopyRange" Background="#444"/>
+      <Button Content="Cancel" Click="CancelRange"/>
+     </WrapPanel>
+     <TextBlock Margin="4,2,4,4" Foreground="#AAA" FontSize="12" TextWrapping="Wrap"
+       Text="All selected messages are saved. The model uses recent messages that fit its context window."/>
+    </StackPanel>
+   </Border>
+   <Grid>
+    <ScrollViewer x:Name="ArchiveScroll" VerticalScrollBarVisibility="Auto">
+     <StackPanel x:Name="ArchiveMessages" MaxWidth="800" Margin="24,12,24,16"/>
+    </ScrollViewer>
+    <ItemsControl x:Name="ArchiveThread" Visibility="Collapsed"
+      PreviewMouseMove="MoveRange" PreviewMouseLeftButtonUp="ReleaseRange" LostMouseCapture="LostRange"
+      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+      VirtualizingPanel.VirtualizationMode="Recycling">
+     <ItemsControl.Template>
+      <ControlTemplate TargetType="ItemsControl">
+       <ScrollViewer x:Name="Reader" CanContentScroll="True" VerticalScrollBarVisibility="Auto"
+         HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+        <ItemsPresenter/>
+       </ScrollViewer>
+      </ControlTemplate>
+     </ItemsControl.Template>
+     <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+     </ItemsControl.ItemsPanel>
+     <ItemsControl.ItemTemplate>
+      <DataTemplate>
+       <Grid x:Name="ArchiveRow" MaxWidth="860" Margin="12,0" Background="Transparent" PreviewMouseLeftButtonDown="StartRange">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock x:Name="NumberGrip" Text="{Binding Label}" MinWidth="52" Padding="4,16,4,0" TextAlignment="Right"
+          Cursor="Hand" ToolTip="Drag to select messages to continue" Foreground="#AAA" FontSize="12"/>
+        <Border Grid.Column="1" Margin="4,6,4,10" x:Name="Bubble" Padding="14,10" CornerRadius="16">
+         <StackPanel>
+          <TextBlock x:Name="Speaker" Text="{Binding Role}" FontSize="12" Foreground="#AAA" Margin="2,0,0,5"/>
+          <TextBox x:Name="Body" Text="{Binding Text,Mode=OneWay}" TextWrapping="Wrap"
+            IsReadOnly="True" Style="{StaticResource ChatText}"/>
+         </StackPanel>
+        </Border>
+       </Grid>
+       <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Highlight}" Value="True">
+         <Setter TargetName="ArchiveRow" Property="Background" Value="#284057"/>
+         <Setter TargetName="NumberGrip" Property="Foreground" Value="White"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Role}" Value="You">
+         <Setter TargetName="Speaker" Property="Visibility" Value="Collapsed"/>
+         <Setter TargetName="Bubble" Property="HorizontalAlignment" Value="Right"/>
+         <Setter TargetName="Bubble" Property="Background" Value="#2B2B2B"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Role}" Value="Progress">
+         <Setter TargetName="Body" Property="Foreground" Value="#BDBDBD"/>
+         <Setter TargetName="NumberGrip" Property="IsHitTestVisible" Value="False"/>
+        </DataTrigger>
+       </DataTemplate.Triggers>
+      </DataTemplate>
+     </ItemsControl.ItemTemplate>
+    </ItemsControl>
+   </Grid>
+  </DockPanel>
+  <Grid x:Name="Preferences" Visibility="Collapsed" Grid.ColumnSpan="2" Background="#181818">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <DockPanel x:Name="SettingsSidebar" Background="{Binding Background, ElementName=Sidebar}">
+    <DockPanel.Style>
+     <Style TargetType="DockPanel">
+      <Setter Property="Width" Value="{Binding ActualWidth, ElementName=Sidebar}"/>
+      <Style.Triggers>
+       <DataTrigger Binding="{Binding Visibility, ElementName=Sidebar}" Value="Collapsed">
+        <Setter Property="Width" Value="225"/>
+       </DataTrigger>
+      </Style.Triggers>
+     </Style>
+    </DockPanel.Style>
+    <Border Height="46" DockPanel.Dock="Top"/>
+    <Button x:Name="ReturnButton" DockPanel.Dock="Top" Click="ReturnToChat" Margin="10,8,10,14" HorizontalContentAlignment="Left">
+     <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE72B;" Margin="0,3,10,0"/><TextBlock Text="Back to app"/></StackPanel>
+    </Button>
+    <Border DockPanel.Dock="Top" Background="#282828" CornerRadius="8" Padding="8" Margin="10,0,10,10">
+     <Grid>
+      <TextBlock x:Name="SettingsHint" Text="Search" Foreground="#AAAAAA" Margin="3,0" IsHitTestVisible="False"/>
+      <TextBox x:Name="SettingsQuery" TextChanged="SearchSettings" ToolTip="Search settings"/>
+     </Grid>
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sections" Margin="10,0,10,12"/></ScrollViewer>
+   </DockPanel>
+   <ScrollViewer Grid.Column="1" x:Name="SettingsScroll" Margin="0,46,0,0" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28,24,28,48" MaxWidth="720">
+     <TextBlock x:Name="PageTitle" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,18"/>
+     <StackPanel x:Name="PageBody"/>
+    </StackPanel>
+   </ScrollViewer>
+  </Grid>
+  <Grid x:Name="SearchBar" Panel.ZIndex="5" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,46,0,0" Background="#72000000" MouseLeftButtonDown="OutsideSearch">
+   <Border VerticalAlignment="Top" Margin="24,36,24,32" MaxWidth="600" CornerRadius="18" Background="#232323" BorderBrush="#424242" BorderThickness="1" Padding="12">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Height="42">
+      <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons" FontSize="17" VerticalAlignment="Center" Margin="10,0"/>
+      <Button DockPanel.Dock="Right" Content="×" ToolTip="Close search" Click="CloseSearch"/>
+      <Button DockPanel.Dock="Right" x:Name="ClearQuery" Content="Clear" Click="ClearSearch"/>
+      <Grid>
+       <TextBlock x:Name="QueryHint" Text="Search" Foreground="#AAAAAA" VerticalAlignment="Center" Margin="3,0" IsHitTestVisible="False"/>
+       <TextBox x:Name="Query" FontSize="16" VerticalContentAlignment="Center" TextChanged="Filter" ToolTip="Search"/>
+      </Grid>
+     </DockPanel>
+     <TextBlock x:Name="ResultsHeading" DockPanel.Dock="Top" Margin="10,10,10,6" FontSize="12" Foreground="#B0B0B0"/>
+     <ScrollViewer MaxHeight="370" VerticalScrollBarVisibility="Auto" x:Name="ResultsScroll"><StackPanel x:Name="Results"/></ScrollViewer>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Grid>
+  <Border BorderBrush="#2F2F2F" BorderThickness="2" IsHitTestVisible="False">
+   <Border.Style>
+    <Style TargetType="Border">
+     <Setter Property="CornerRadius" Value="12"/>
+     <Style.Triggers>
+      <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+       <Setter Property="CornerRadius" Value="0"/>
+      </DataTrigger>
+     </Style.Triggers>
+    </Style>
+   </Border.Style>
+  </Border>
+ </Grid>
+</Window>
+

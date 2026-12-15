@@ -1,0 +1,14 @@
+FBAE9257E1E05FFC727E951EF9B9C98418E6D79F1C9B6B13BD59F5C9028A1478  model_quantized.onnx  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx
+F69D836209B78EB8C66E75E3CDA491E26EA838A3674257E9D4E5703CBAF55C8B  af_bella.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_bella.bin
+D583CCFF3CDCA2F7FAE535CB998AC07E9FCB90F09737B9A41FA2734EC44A8F0B  af_heart.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_heart.bin
+C27989F741F7EE34D273A39D8A595CC0837D35F5CED9A29B7CC162614616DF43  am_fenrir.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/am_fenrir.bin
+1D1F21DD8DA39C30705CD4C75D039D265E9BC4A2A93ED09BC9E1B1225EB95BA1  am_michael.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/am_michael.bin
+08AFA6BA24DA61EA5E8EFA139E5AADC938D83F0A6DA5A900ADAF763AC1DA5573  bf_alice.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/bf_alice.bin
+669FE0647F9DD04FCAB92F1439A40EEB4C8B4AB1F82E4996FE3D918CE4A63B73  bf_emma.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/bf_emma.bin
+6B3194BBCEFFB746733CBC22C8F593DD44E401A71D53895A2DCA891BC595A1E8  bm_daniel.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/bm_daniel.bin
+C4B235A4C1F2CD3B939FED08B899CE9385638B763F7B73A59616C4FC9BD6C9BC  bm_george.bin  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/bm_george.bin
+29E62F4B60261C88F7F3C2C7811CA3825978948090B72D2B27D565B729282F71  gb_gold.json  https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/gb_gold.json
+DC414872A49A28AE6C141463D502FD945F3B2FDE040484FDC47D00CC4612686F  us_gold.json  https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/us_gold.json
+48131E2D92CCC41655F4543E87E0F938E71463EB5A54BE7F0693BB712EBB6BCE  gb_silver.json  https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/gb_silver.json
+DE8F67BE911BB6C659187B4A65FD966B6A30E56350E0F790D763210B053AC475  us_silver.json  https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/us_silver.json
+77A02C8E164413299B4B4C403B14F8E0E1C1B727DB4D46A09D6327B861060A34  tokenizer.json  https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/tokenizer.json

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\LocDex.ico</ApplicationIcon>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.21.0</Version>
+    <Product>LocDex</Product>
+    <Company>LocDex</Company>
+    <Description>Local AI desktop workspace</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.2" GeneratePathProperty="true" ExcludeAssets="all" />
+    <None Include="$(PkgMicrosoft_ML_OnnxRuntime)/runtimes/win-x64/native/*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets/Kokoro/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.23.2" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <None Update="Assets\favicon.ico" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Install-Sandbox.ps1" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" GeneratePathProperty="true" ExcludeAssets="all" />
+    <None Include="$(PkgYellowDogMan_RRNoise_NET)/runtimes/win-x64/native/rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="System.Speech" Version="10.0.16" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" GeneratePathProperty="true" ExcludeAssets="all" />
+    <None Include="$(PkgWhisper_net_Runtime)/build/win-x64/*.dll" Link="runtimes/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets/ggml-base.en-q5_1.bin;VoiceNotices.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="VerifySpeechAssets" BeforeTargets="BeforeBuild">
+    <GetFileHash Files="Assets/ggml-base.en-q5_1.bin" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="SpeechAsset" />
+    </GetFileHash>
+    <Error Condition="'%(SpeechAsset.FileHash)' != '4BAF70DD0D7C4247BA2B81FAFD9C01005AC77C2F9EF064E00DCF195D0E2FDD2F'" Text="Whisper Base English Q5 model checksum mismatch." />
+    <GetFileHash Files="Assets/Kokoro/model_quantized.onnx" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="KokoroAsset" />
+    </GetFileHash>
+    <Error Condition="'%(KokoroAsset.FileHash)' != 'FBAE9257E1E05FFC727E951EF9B9C98418E6D79F1C9B6B13BD59F5C9028A1478'" Text="Kokoro model checksum mismatch." />
+  </Target>
+</Project>
+
+

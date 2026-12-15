@@ -1,0 +1,308 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace LocDex;
+
+public partial class Shell
+{
+    bool useBasalt,connecting;
+    string[] models=[];
+    string? selected;
+    (Chat chat,string folder,string model)? queuedModel;
+#if FLOW_TEST
+    Func<string,Task<ModelState>>? testModelLoad;
+    Func<Turn[],Action<string>,CancellationToken,Task<TokenStats?>>? testInference;
+#endif
+    string connection="Basalt offline";
+    CancellationTokenSource? running;
+    readonly Dictionary<List<Turn>,string> failures=[];
+
+    static string Error(Exception e)=>e switch{
+        InvalidDataException=>e.Message,
+        OperationCanceledException=>"Request timed out.",
+        FileNotFoundException=>"An attachment is missing.",
+        System.Net.Http.HttpRequestException {StatusCode:{} code}=>$"{Basalt.Engine} returned HTTP {(int)code}.",
+        _=>$"Could not reach {Basalt.Engine} on {Basalt.Endpoint}. Open Models to set up or start AI."
+    };
+
+    async Task Connect(string? load=null,bool start=false)
+    {
+        if(connecting || stoppingEngine || installing || running!=null)return;
+        connecting=true;
+        connection=start?$"Starting {Basalt.Engine}…":load==null?$"Checking {Basalt.Engine}…":"Loading "+load+"…";
+        selected=null;
+        DisplayModel();
+        try
+        {
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(start||load!=null?420:5));
+            var ct=timeout.Token;
+            if(start)await StartEngine(ct);
+            ModelState h;
+#if FLOW_TEST
+            if(load!=null && testModelLoad!=null)h=await testModelLoad(load);
+            else
+#endif
+            {
+                if(load!=null)await Basalt.Load(load,ct);
+                h=await Basalt.Health(ct);
+                runningEngines[Basalt.Engine]=Profile.Port;
+                models=await Basalt.Models(ct);
+            }
+            if(h.Loaded && models.Contains(h.Name))
+            {
+                selected=h.Name;
+                connection=$"{selected} · {h.Context:N0} context"+(h.Images?" · Vision":"");
+            }
+            else connection=h.Loading?"Loading model · Refresh when ready":"Select a "+Basalt.Engine+" model";
+        }
+        catch(Exception ex){runningEngines.Remove(Basalt.Engine);connection=Error(ex);models=[];}
+        finally{connecting=false;DisplayModel();}
+    }
+
+    void DisplayModel()
+    {
+        string label=connecting?"Connecting…":queuedModel is {} q?"Next · "+q.model:selected??Basalt.Engine+" offline";
+        RefreshEngineControls();
+        ModelButton.Content=label+"  ⌄";
+        ModelButton.ToolTip=ModelStatus;
+        UpdateSend();
+        if(useBasalt && !connecting)MetersForChat();
+        if(inSettings && PageTitle.Text is "Models" or "System status")Page(PageTitle.Text);
+    }
+    string ModelStatus=>queuedModel is {} q?connection+"\nNext reply · "+q.model:connection;
+
+    void ClearQueuedModel()
+    {
+        queuedModel=null;
+        DisplayModel();
+    }
+    async Task FinishModelSwitch()
+    {
+        if(jobs.Count!=0 || queuedModel is not {} next)return;
+        queuedModel=null;
+        if(IsVisible && ReferenceEquals(next.chat,Current) && next.folder==Current.Folder)
+            await Connect(next.model);
+        else DisplayModel();
+    }
+    void SelectModel(string id)
+    {
+        if(selected==id)
+        {
+            if(queuedModel!=null)ClearQueuedModel();
+            else if(running==null)_=Connect();
+            return;
+        }
+        string when=running==null?"now":"after active tasks finish";
+        string access=Current.General?"Chat":Modes[accessMode];
+        if(!desktop.Confirm(this,$"Switch the shared {Basalt.Engine} model to {id} {when}?\n\nThis chat keeps its history, draft and settings ({access}). Other apps use the same GPU.","Switch model"))return;
+        if(running==null)_=Connect(id);
+        else
+        {
+            queuedModel=(Current,Current.Folder,id);
+            DisplayModel();
+        }
+    }
+    void Model(object sender,RoutedEventArgs e)
+    {
+        var rows=new List<(string,Action?)>();
+        if(useBasalt && !connecting)
+        {
+            foreach(var id in models)
+                rows.Add((id+(id==selected?"\t✓":id==queuedModel?.model?"\tNext":""),()=>SelectModel(id)));
+            if(queuedModel!=null)rows.Add(("Cancel model switch",ClearQueuedModel));
+            if(running==null)
+            {
+                rows.Add(("Refresh models",()=>_=Connect()));
+            }
+        }
+        rows.Add(("Start AI",()=>_=StartSelected()));
+        rows.Add(("Stop AI",()=>_=StopSelected(false)));
+        rows.Add(("Local AI settings",()=>Page("Models")));
+        rows.Add(("Usage",()=>Page("Usage")));
+        Popup(sender,rows,ModelStatus);
+    }
+
+    TokenStats? Usage=>Current.Turns.LastOrDefault(t=>t.Stats!=null) is {} last && last.Model==selected ? last.Stats : null;
+    string ContextText=>Usage is {} u?$"{u.Prompt+u.Generated:N0} / {u.Limit:N0} tokens · {u.Generated:N0} generated":"No completed reply yet";
+    string CacheText=>Usage is {} u?$"{u.Cached:N0} of {u.Prompt:N0} input tokens reused":"No cache report yet";
+    void MetersForChat()
+    {
+        if(!useBasalt)return;
+        ContextMeter.ToolTip="Context window · "+ContextText;
+        CacheMeter.ToolTip="Prompt cache · "+CacheText;
+        void Draw(Button button,double fraction)
+        {
+            var ring=(System.Windows.Shapes.Ellipse)((Grid)button.Content).Children[1];
+            var arc=2*Math.PI*7*Math.Clamp(fraction,0,1)/2;
+            ring.StrokeDashArray=new(){arc,23-arc};
+            ring.Stroke=Paint("#CCCCCC");
+
+        }
+        var u=Usage;
+        Draw(ContextMeter,u==null?0:(u.Prompt+u.Generated)/(double)Math.Max(1,u.Limit));
+        Draw(CacheMeter,u==null?0:u.Cached/(double)Math.Max(1,u.Prompt));
+    }
+
+    void RenderReplyState()
+    {
+        var turns=Current.Turns;
+        if(Active(turns) is {} job)
+        {
+            if(job.Work!=null)Messages.Children.Add(job.Work);
+            Messages.Children.Add(job.Reply);
+        }
+        else if(failures.TryGetValue(turns,out var failure))
+        {
+            Messages.Children.Add(new TextBlock{Text=failure,TextWrapping=TextWrapping.Wrap,Foreground=Paint("#EBAF85")});
+            var retry=new Button{Content="Retry",HorizontalAlignment=HorizontalAlignment.Left};
+            retry.Click+=async(_,_)=>{
+                if(running!=null || connecting)return;
+                await Connect();
+                if(Current.Turns==turns && selected!=null)await Generate(turns);
+                else if(Current.Turns==turns){failures[turns]=connection;ShowChat(position);}
+            };
+            Messages.Children.Add(retry);
+        }
+        MetersForChat();
+        UpdateSend();
+    }
+
+    async Task Generate(List<Turn> turns,Action? renderSide=null,Chat? owner=null,bool spoken=false)
+    {
+        if(!useBasalt || Active(turns)!=null || selected is not {} id)return;
+        var chat=owner??Current;
+        bool main=renderSide==null;
+        failures.Remove(turns);
+        var snapshot=turns.ToArray();
+        var memory=main?ProjectMemory(chat):"";
+        var recall=main && !chat.Temporary && !library.PauseSharedRecall && snapshot.Length>chat.ImportedCount
+            ?snapshot.LastOrDefault(t=>t.Model==null)?.Text:null;
+        string? learningScope=main && Learning(chat)?MemoryKey(chat):null;
+        var allowFiles=library.AllowFiles;
+        using var cancel=new CancellationTokenSource();
+        int minutes=Math.Clamp(library.TimeoutMinutes,0,1440);
+        if(minutes>0)cancel.CancelAfter(TimeSpan.FromMinutes(minutes));
+        var job=new Job(chat,turns,id,cancel);
+        var tools=main && !spoken?ToolsFor(chat,cancel.Token):null;
+        if(tools!=null)WireWorkspace(job,tools);
+        ComputerOverlay? overlay=null;
+        if(tools!=null)tools.BeginComputer=()=>Dispatcher.Invoke(()=>{
+            cancel.Token.ThrowIfCancellationRequested();
+            overlay??=new ComputerOverlay(job.Stop);
+            tools.PointAt=overlay.PointAt;
+        });
+        running??=cancel;
+        jobs.Add(turns,job);
+        StatusChanged();
+        var elapsed=job.Clock;
+        var partialReply=job.Reply;
+        var thoughts=new StringBuilder();
+        int seen=0;
+        Turn? completed=null;
+        var liveWork=job.Work=main?new WorkPanel(id,null,null,live:true):null;
+        partialReply.Text=main?"":"Thinking…";
+        if(main && Current==chat)ShowChat(position);
+        else {UpdateSend();renderSide?.Invoke();}
+        RefreshPopout(chat);
+        var buffer=new StringBuilder();
+        var gate=new object();
+        int displayed=0;
+        var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(65)};
+        timer.Tick+=(_,_)=>{
+            bool follow=main && Current==chat && AtLatest;
+            lock(gate)
+            {
+                string? addition=seen==thoughts.Length?null:thoughts.ToString(seen,thoughts.Length-seen);
+                seen=thoughts.Length;
+                liveWork?.Progress(elapsed.ElapsedMilliseconds,addition,buffer.Length>0);
+                if(displayed==buffer.Length)
+                {
+                    if(follow && addition!=null && liveWork?.Expanded==true)Conversation.ScrollToEnd();
+                    return;
+                }
+                if(displayed==0)partialReply.Clear();
+                partialReply.AppendText(buffer.ToString(displayed,buffer.Length-displayed));
+                displayed=buffer.Length;
+            }
+            if(main)RefreshPopout(chat);
+            if(follow)Conversation.ScrollToEnd();
+            else renderSide?.Invoke();
+        };
+        timer.Start();
+        try
+        {
+            var speechDelta=spoken && ReferenceEquals(voiceChat,chat)?voice?.Receive:null;
+            void Receive(string piece)
+            {
+                lock(gate)buffer.Append(piece);
+                speechDelta?.Invoke(piece);
+            }
+            var question=snapshot.LastOrDefault(t=>t.Model==null)?.Text??"";
+            var summarise=main && library.SmartCompaction;
+            string[]? related=null;
+            async Task<string[]> Expand(){
+                if(related!=null)return related;
+#if FLOW_TEST
+                if(testInference!=null)return [];
+#endif
+                related=library.SemanticRecall?await Basalt.Related(id,question,cancel.Token):[];
+                if(related.Length!=0)RecordActivity(job,"Expanded memory search with local model");
+                return related;
+            }
+            var shared="";
+            if(recall!=null && Directory.Exists(SharedFolder) && SharedHistory.Terms(recall).Length>0){
+                var extra=await Expand();
+                shared=await Task.Run(()=>SharedHistory.Search(SharedFolder,recall,cancel.Token,extra));
+                if(library.PauseSharedRecall)shared="";
+            }
+            if(shared.Length>0)RecordActivity(job,"Used excerpts from shared transcripts");
+            if(main && !chat.Temporary && ProjectScope(chat) is {} scope && snapshot.Length>chat.ImportedCount){
+                try{
+                    var evidence=await RecallEvidence(scope,question,true,cancel.Token,Expand);
+                    if(evidence.Length>0){
+                        shared=evidence+"\n"+shared;
+                        RecordActivity(job,"Used permitted project memory");
+                    }
+                }catch(Exception ex) when(!cancel.IsCancellationRequested && ex is not OutOfMemoryException){
+                    RecordActivity(job,"Project memory unavailable");
+                }
+            }
+            var stats=await Task.Run(()=>
+#if FLOW_TEST
+                testInference!=null?testInference(shared.Length==0?snapshot:ContextMemory.Prepare(snapshot,32768,FileRoot,memory,out _,shared),Receive,cancel.Token):
+#endif
+                Basalt.Chat(id,snapshot,FileRoot,allowFiles,Receive,cancel.Token,
+                main?piece=>{lock(gate)thoughts.Append(piece);}:null,tools,memory,
+                skipped=>Dispatcher.Invoke(()=>RecordActivity(job,$"Compacted {skipped:N0} earlier messages for this request")),
+                busy=>Dispatcher.Invoke(()=>{job.Status=busy?"Waiting for "+Basalt.Engine:"Running";StatusChanged();RefreshPopout(chat);}),shared,summarise,()=>Dispatcher.Invoke(()=>RecordActivity(job,"Summarised earlier messages locally"))));
+            cancel.Token.ThrowIfCancellationRequested();
+            completed=new Turn(buffer.ToString(),[],Model:id,Stats:stats,
+                Work:main?new ReplyWork(elapsed.ElapsedMilliseconds,thoughts.ToString(),tools?.Events.ToArray(),tools?.Sources.ToArray()):null);
+            turns.Add(completed);
+            if(main)Learn(chat,learningScope,snapshot.Length);
+            job.Status=main && !chat.Temporary && !Save()?"Save failed":"Completed";
+        }
+        catch(Exception ex)
+        {
+            job.Status=job.Stopped?"Stopped":cancel.IsCancellationRequested?"Timed out":"Failed";
+            failures[turns]=(tools?.Events.Count>0?string.Join("\n",tools.Events)+"\n":"")+(job.Stopped?"Generation stopped.":cancel.IsCancellationRequested?"Task timed out. Change the timeout under Work preferences.":Error(ex))+
+                (buffer.Length>0?"\n\nIncomplete response\n"+buffer:"");
+        }
+        finally
+        {
+            timer.Stop();
+            overlay?.Dispose();
+            if(main && researchChat==chat)EndResearch();
+            FinishJob(job);
+            bool expanded=liveWork?.Expanded==true;
+            if(main && Current==chat)ShowChat(position,AtLatest?null:Conversation.VerticalOffset,expanded?completed:null);
+            else {UpdateSend();renderSide?.Invoke();}
+            RefreshPopout(chat);
+            await FinishModelSwitch();
+        }
+    }
+}
