@@ -1,4 +1,4 @@
-[LocDex home](../README.md) · [Technical guide](ARCHITECTURE.md) · [Windows computer use](../COMPUTER-USE.md)
+[LocDex home](../README.md) · [Screenshot tour](SCREENSHOTS.md) · [Technical guide](ARCHITECTURE.md) · [Windows computer use](../COMPUTER-USE.md)
 
 # Using LocDex
 

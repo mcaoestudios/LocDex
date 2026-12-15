@@ -6,7 +6,11 @@
 
 **Bring your AI conversations, coding projects and voice assistant together on your Windows PC.** LocDex connects to a model you run through [Basalt](https://github.com/jesdga95/basalt) or [Strata](https://github.com/Niko1221/Strata). You can use it without a ChatGPT or Claude subscription.
 
-[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
+[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Screenshots](docs/SCREENSHOTS.md) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
+
+![LocDex Code with the Trail Atlas project, a coding conversation and a Summary panel showing progress, a reviewer and two output files](docs/screenshots/code.png)
+
+*LocDex Code with Summary open. All screenshots use fictional projects, conversations and task results.*
 
 ## Why we built LocDex
 
@@ -15,6 +19,14 @@ Switching to a local model is easier than moving months of work. The conversatio
 **Imagine picking up a 1,350-message Codex project.** You remember that the design changed somewhere around message 250. Open the history, drag across message numbers 250–380 and choose **Continue in Code**. Confirm the working folder, then ask your local model to compare that decision with the current code. You can keep the entire transcript for reference and give the model just the part you need.
 
 You can start from scratch too. Open **LocDex Chat** for everyday questions, dictate a draft, talk hands-free or allow a web lookup. Switch to **LocDex Code** when you want to work with files, commands, changes and Git.
+
+## Switch between your libraries
+
+Open the menu at the top left to switch between LocDex Code, LocDex Chat and your four history libraries. The arrows beside Codex and Claude Code refresh connected histories. Beside ChatGPT and Claude, they let you choose a newer export.
+
+![Open sidebar selector showing LocDex Code, LocDex Chat, Codex history, Claude Code history, ChatGPT history and Claude history](docs/screenshots/libraries.png)
+
+[See how to select messages, continue in Code, open tabs and talk to a local model →](docs/SCREENSHOTS.md)
 
 ## What you can do
 
