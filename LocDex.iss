@@ -34,7 +34,7 @@ AppMutex=Local\LocDex.UI
 #endif
 
 [Messages]
-WelcomeLabel2=This wizard will install, update or repair LocDex on this PC.%n%nThis setup includes the Windows desktop runtime. Offline voice includes Whisper Base English Q5 and eight Kokoro voices. Your selected Basalt model answers spoken questions. Chats and settings are kept separately.%n%nWeb research uses Microsoft Edge WebView2. Close LocDex before continuing.
+WelcomeLabel2=This wizard will install, update or repair LocDex on this PC.%n%nThis setup includes the Windows desktop runtime. Offline voice includes Whisper Base English Q5 and eight Kokoro voices. Your selected model in Basalt or Strata answers spoken questions. Install and configure one of these backends separately. Chats and settings are kept separately.%n%nWeb research uses Microsoft Edge WebView2. Close LocDex before continuing.
 [Files]
 Source: "bin\public\*"; Excludes: "*.xml,*.pdb,ggml-base.en-q5_1.bin"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "bin\public\Assets\ggml-base.en-q5_1.bin"; DestDir: "{app}\Assets"; Flags: ignoreversion solidbreak

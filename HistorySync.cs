@@ -44,7 +44,7 @@ public partial class Shell
     }
 
     void QueueHistorySync(string? source=null){
-        if(!syncStarted || syncing || exporting)return;
+        if(!syncStarted || syncing || exporting || transferringWorkspace)return;
         foreach(var name in ImportSources.Where(CodeHistory)){
             if(source!=null && source!=name)continue;
             if(!library.HistoryFolders.ContainsKey(name))continue;

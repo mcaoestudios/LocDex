@@ -35,8 +35,11 @@ public partial class Shell
     internal bool ShowApproval(Window dialog,CancellationToken ct)
     {
         if(ct.IsCancellationRequested || pendingReview!=null)return false;
-        bool alert=WindowState==WindowState.Minimized || !IsActive;
-        if(WindowState==WindowState.Minimized)
+        var waiting=jobs.Values.FirstOrDefault(j=>j.Cancel.Token==ct);
+        if(waiting!=null && chatWindows.TryGetValue(waiting.Chat,out var pop) && pop.IsVisible && pop.WindowState!=WindowState.Minimized)
+            dialog.Owner=pop;
+        bool alert=!dialog.Owner.IsActive;
+        if(dialog.Owner.WindowState==WindowState.Minimized)
         {
             dialog.WindowStartupLocation=WindowStartupLocation.CenterScreen;
             dialog.ShowInTaskbar=true;
@@ -44,8 +47,7 @@ public partial class Shell
         string originalTitle=Title;
         pendingReview=dialog;
         alerted=null;
-        var waiting=jobs.Values.FirstOrDefault(j=>j.Cancel.Token==ct);
-        if(waiting!=null){waiting.Status="Waiting for approval";StatusChanged();}
+        if(waiting!=null){waiting.Status="Waiting for approval";StatusChanged();RefreshPopout(waiting.Chat);}
         using var registration=ct.Register(()=>Dispatcher.InvokeAsync(()=>{
             if(pendingReview==dialog && dialog.IsVisible)dialog.Close();
         }));
@@ -61,7 +63,7 @@ public partial class Shell
         finally
         {
             pendingReview=null;
-            if(waiting!=null){waiting.Status="Running";StatusChanged();}
+            if(waiting!=null){waiting.Status="Running";StatusChanged();RefreshPopout(waiting.Chat);}
             if(alert)
             {
                 Title=originalTitle;

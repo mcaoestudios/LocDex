@@ -13,11 +13,19 @@ namespace LocDex;
 
 public sealed class EngineProfile
 {
+    public string InstallFolder {get;set;}="";
+    public List<string> ModelFolders {get;set;}=[];
+    internal EngineProfile Copy(){
+        var copy=(EngineProfile)MemberwiseClone();
+        copy.ModelFolders=[..ModelFolders];
+        return copy;
+    }
     public int Port {get;set;}=8080;
     public string Program {get;set;}="";
     public string Config {get;set;}="";
     public string Fingerprint {get;set;}="";
     public bool Auto {get;set;}
+    public bool Restart {get;set;}
 }
 public sealed class EngineChoices
 {
@@ -48,12 +56,13 @@ internal static partial class Basalt
 
 public partial class Shell
 {
-    EngineProfile Profile=>library.Engines.Selected=="Strata"?library.Engines.Strata:library.Engines.Basalt;
+    EngineProfile Profile=>EngineFor(library.Engines.Selected);
     Process? ownedEngine;
     bool Owned=>ownedEngine is {HasExited:false};
     CancellationTokenSource? engineStart;
     bool stoppingEngine,installing;
     void ConfigureEngine(){
+        connectionRevision++;
         if(library.Engines.Selected!="Strata")library.Engines.Selected="Basalt";
         if(Profile.Port is <1024 or >65535)Profile.Port=library.Engines.Selected=="Strata"?8095:8080;
         Basalt.Configure(library.Engines.Selected,Profile.Port);
@@ -76,6 +85,8 @@ public partial class Shell
         }
         return hash;
     }
+    static bool IsServerProfile(string path)=>Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase);
+    const string ProfileRequired="Direct model files are disabled. Choose a JSON server profile in Settings → Models or connect to a running backend.";
     internal static ProcessStartInfo EngineCommand(string name,EngineProfile p){
         var dir=Path.GetDirectoryName(p.Program)!;
         var info=new ProcessStartInfo(p.Program){UseShellExecute=false,WorkingDirectory=dir,CreateNoWindow=true};
@@ -90,11 +101,10 @@ public partial class Shell
             return info;
         }
 #endif
+        if(!IsServerProfile(p.Config))throw new InvalidDataException(ProfileRequired);
         if(name=="Basalt"){
             info.WorkingDirectory=Path.GetFileName(dir).Equals("bin",StringComparison.OrdinalIgnoreCase)?Directory.GetParent(dir)!.FullName:dir;
-            string[] args=p.Config.EndsWith(".basalt",StringComparison.OrdinalIgnoreCase)?
-                ["serve","--model",p.Config,"--host","127.0.0.1","--port",p.Port.ToString()]:["serve","--config",p.Config];
-            foreach(var arg in args)info.ArgumentList.Add(arg);
+            foreach(var arg in new[]{"serve","--config",p.Config})info.ArgumentList.Add(arg);
         }else{
             info.WorkingDirectory=Directory.GetParent(dir)?.FullName??dir;
             if(Path.GetFileName(dir).Equals("Scripts",StringComparison.OrdinalIgnoreCase))info.WorkingDirectory=Directory.GetParent(info.WorkingDirectory)!.FullName;
@@ -109,6 +119,8 @@ public partial class Shell
             using var probe=new TcpClient();
             try{
                 await probe.ConnectAsync(System.Net.IPAddress.Loopback,Profile.Port,ct);
+                // Release the probe before HTTP so a single-client server can accept the health request.
+                probe.Close();
                 // An existing listener is never adopted, stopped or replaced.
                 await Basalt.Health(ct);
                 return;
@@ -124,7 +136,7 @@ public partial class Shell
                 proc.Exited+=(_,_)=>Dispatcher.InvokeAsync(()=>{
                     if(ownedEngine==proc){
                         ownedEngine=null;
-                        if(!stoppingEngine && !connecting){selected=null;models=[];connection=Basalt.Engine+" stopped";DisplayModel();}
+                        if(!stoppingEngine && !connecting)_=RecoverConnection(true);
                     }
                     if(!stoppingEngine)proc.Dispose();
                 });
@@ -163,6 +175,7 @@ public partial class Shell
         }
         var proc=ownedEngine!;
         if(!desktop.Confirm(this,force?"Immediately terminate the engine LocDex started and its child processes? Active work and unsaved replies may be lost.":"Stop the local engine? Other applications using it will disconnect.",force?"Force stop AI":"Stop AI") || proc!=ownedEngine)return false;
+        connectionRevision++;
         stoppingEngine=true;
         try{
             if(force){
@@ -222,9 +235,13 @@ public partial class Shell
 
     void EngineOptions(){
         var p=Profile;
+        if(!library.Engines.Configured && p.Program=="" && selected==null)
+            Option("Set up local AI","1. Choose your backend below.\n2. Connect to its running server or configure a trusted launcher and profile.\n3. Check the connection, choose a model and review Permissions before using tools.","Permissions",()=>Page("Permissions"));
         Option("AI backend","Connect to a local server or let LocDex start it on this PC.",Basalt.Engine,
             picker:b=>Popup(b,[("Basalt",()=>_=SelectEngine("Basalt")),("Strata",()=>_=SelectEngine("Strata"))],"Local backend"));
         Option("AI controls",Owned?"Started by LocDex. Stop waits for an idle engine.":selected!=null?"External server · controlled by its owner.":connection,extra:EngineControls());
+        Option(LocationsPage,"Manage both installations and up to four model folders per backend.","Manage",()=>Page(LocationsPage));
+        Option("Connection check","Read server status, available model count and active model capabilities without switching models.","Check",()=>_=DiagnoseEngine());
         SetupOptions();
         var port=new TextBox{Text=p.Port.ToString(),Width=78,MaxLength=5,VerticalContentAlignment=VerticalAlignment.Center};
         Option("Local port","Loopback only. Match the port in your engine configuration.","Apply",async ()=>{
@@ -232,6 +249,7 @@ public partial class Shell
             if(!int.TryParse(port.Text,out int number) || number is <1024 or >65535){desktop.Notice(this,"Enter 1024 to 65535.","Port");return;}
             p.Port=number;Save();ConfigureEngine();await Connect();
         },extra:port);
+        if(p.Program!="" && p.Auto)ToggleOption("Restart after a crash","Retry this approved launcher once, with a five-minute cooldown. Interrupted prompts and tools are never replayed.",p.Restart,()=>p.Restart=!p.Restart);
         ToggleOption("Start AI with LocDex",p.Program==""?"Choose a trusted launcher first. Running local servers reconnect automatically.":p.Program,p.Auto,()=>p.Auto=p.Program!="" && !p.Auto);
     }
 }

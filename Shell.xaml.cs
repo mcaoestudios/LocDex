@@ -121,16 +121,16 @@ public partial class Shell : Window
             ShowMessage(null,"LocDex is already running.", "LocDex");
             return 0;
         }
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LocDex", "workspace.json");
         try {
-            var window=new Shell(path,PcSetup.MemoryPath()){useBasalt=true};
+            var workspaceDir=WorkspaceBackup.Active(WorkspaceHome);
+            var window=new Shell(Path.Combine(workspaceDir,"workspace.json"),workspaceDir==WorkspaceHome?PcSetup.MemoryPath():null){useBasalt=true};
             using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
             using var tray = new System.Windows.Forms.NotifyIcon {
                 Icon = icon, Text = "LocDex", Visible = true
             };
             window.ConnectAlerts(tray);
             window.ConfigureEngine();
-            window.Loaded+=async(_,_)=>{await window.ImportSetupSelections();window.StartHistorySync();await window.InitialEngine();await window.CheckLocalRelease(true);};
+            window.Loaded+=async(_,_)=>{if(workspaceDir==WorkspaceHome)await window.ImportSetupSelections();window.StartHistorySync();await window.InitialEngine();await window.CheckLocalRelease(true);};
             return app.Run(window);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -441,7 +441,8 @@ public partial class Shell : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if(copying || windowSends.Count!=0) e.Cancel=true;
+        if(transferringWorkspace){e.Cancel=true;desktop.Notice(this,"Wait for the workspace transfer to finish.","Workspace");}
+        else if(copying || windowSends.Count!=0) e.Cancel=true;
         else if(jobs.Count>0 && !desktop.Confirm(this,"Exit LocDex and stop active tasks? Minimise to keep them running.","Exit LocDex"))e.Cancel=true;
         else CancelAll();
     }

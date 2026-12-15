@@ -9,7 +9,7 @@ namespace LocDex;
 
 public partial class Shell
 {
-    bool useBasalt,connecting;
+    bool useBasalt,connecting,serverLoading;
     string[] models=[];
     string? selected;
     (Chat chat,string folder,string model)? queuedModel;
@@ -22,17 +22,18 @@ public partial class Shell
     readonly Dictionary<List<Turn>,string> failures=[];
 
     static string Error(Exception e)=>e switch{
-        InvalidDataException=>e.Message,
+        InvalidDataException or EndOfStreamException=>e.Message,
         OperationCanceledException=>"Request timed out.",
         FileNotFoundException=>"An attachment is missing.",
         System.Net.Http.HttpRequestException {StatusCode:{} code}=>$"{Basalt.Engine} returned HTTP {(int)code}.",
         _=>$"Could not reach {Basalt.Engine} on {Basalt.Endpoint}. Open Models to set up or start AI."
     };
 
-    async Task Connect(string? load=null,bool start=false)
+    async Task Connect(string? load=null,bool start=false,bool recovery=false)
     {
         if(connecting || stoppingEngine || installing || running!=null)return;
-        connecting=true;
+        if(!recovery)connectionRevision++;
+        connecting=true;serverLoading=false;
         connection=start?$"Starting {Basalt.Engine}…":load==null?$"Checking {Basalt.Engine}…":"Loading "+load+"…";
         selected=null;
         DisplayModel();
@@ -52,6 +53,7 @@ public partial class Shell
                 runningEngines[Basalt.Engine]=Profile.Port;
                 models=await Basalt.Models(ct);
             }
+            serverLoading=h.Loading;
             if(h.Loaded && models.Contains(h.Name))
             {
                 selected=h.Name;
@@ -121,6 +123,7 @@ public partial class Shell
         }
         rows.Add(("Start AI",()=>_=StartSelected()));
         rows.Add(("Stop AI",()=>_=StopSelected(false)));
+        AddLocationMenu(rows);
         rows.Add(("Local AI settings",()=>Page("Models")));
         rows.Add(("Usage",()=>Page("Usage")));
         Popup(sender,rows,ModelStatus);
@@ -288,6 +291,8 @@ public partial class Shell
         }
         catch(Exception ex)
         {
+            if(!cancel.IsCancellationRequested && ex is (System.Net.Http.HttpRequestException {StatusCode:null} or System.Net.Http.HttpIOException or EndOfStreamException) && selected!=null)
+                _=RecoverConnection(false);
             job.Status=job.Stopped?"Stopped":cancel.IsCancellationRequested?"Timed out":"Failed";
             failures[turns]=(tools?.Events.Count>0?string.Join("\n",tools.Events)+"\n":"")+(job.Stopped?"Generation stopped.":cancel.IsCancellationRequested?"Task timed out. Change the timeout under Work preferences.":Error(ex))+
                 (buffer.Length>0?"\n\nIncomplete response\n"+buffer:"");

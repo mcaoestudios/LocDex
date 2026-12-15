@@ -10,6 +10,31 @@ using Microsoft.Win32;
 
 namespace LocDex;
 
+internal static partial class Basalt
+{
+    internal static async Task CheckCatalog(System.Net.Http.HttpClient fixture){
+        var previous=http;
+        try{
+            http=fixture;
+            string prior=Engine;
+            try{
+                foreach(string name in new[]{"Basalt","Strata"}){
+                    Engine=name;
+                    if(fixture.DefaultRequestHeaders.Contains("X-Fixture"))fixture.DefaultRequestHeaders.Remove("X-Fixture");
+                    fixture.DefaultRequestHeaders.Add("X-Fixture",Service);
+                    string report=await Shell.BackendReport(default);
+                    if(!report.Contains("Models · 1") || !report.Contains("Tool calling · Supported") || !report.Contains("Reasoning · Unsupported"))throw new Exception("Invalid model report");
+                }
+            }finally{Engine=prior;fixture.DefaultRequestHeaders.Remove("X-Fixture");}
+            try{
+                await Load("Removed",default);
+                throw new Exception("Allowed unlisted model");
+            }catch(InvalidDataException e) when(e.Message.Contains("no longer lists")){}
+            await Load("Available",default);
+        }finally{http=previous;}
+    }
+}
+
 public partial class Shell
 {
     sealed class EspServer : System.Net.Http.HttpMessageHandler
@@ -17,12 +42,22 @@ public partial class Shell
         internal bool? enabled=false;
         internal string model="Fixture",service="basalt";
         internal bool fail;
-        internal int writes;
+        internal int writes,loads;
         protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
         {
             if(service=="offline")throw new System.Net.Http.HttpRequestException("Offline fixture");
             if(request.RequestUri!.AbsoluteUri=="http://127.0.0.1:8080/health" && request.Method==System.Net.Http.HttpMethod.Get)
-                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{service,status="ok",model,esp=enabled})};
+                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{service=request.Headers.TryGetValues("X-Fixture",out var fixtureService)?fixtureService.Single():service,status="ok",model,loaded=true,tools=true,reasoning=false,esp=enabled})};
+            if(request.RequestUri.AbsolutePath=="/status")
+                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{busy=false,queued=0})};
+            if(request.RequestUri.AbsolutePath=="/v1/models")
+                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{data=new[]{new{id="Available"}}})};
+            if(request.RequestUri.AbsolutePath=="/v1/load"){
+                using var payload=System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+                model=payload.RootElement.GetProperty("model").GetString()!;
+                loads++;
+                return new();
+            }
             if(request.RequestUri.AbsoluteUri!="http://127.0.0.1:8080/api/esp" || request.Method!=System.Net.Http.HttpMethod.Post)
                 throw new Exception("Unexpected ESP request");
             writes++;
@@ -168,7 +203,8 @@ public partial class Shell
         public override void OpenExplorer(Window owner,string folder)=>explorerFolder=folder;
         internal string? terminalFolder;
         public override void OpenTerminal(Window owner,string folder)=>terminalFolder=folder;
-        public override string[] PickFiles(Window owner,OpenFileDialog dialog)=>files;
+        internal string? pickedDirectory;
+        public override string[] PickFiles(Window owner,OpenFileDialog dialog){pickedDirectory=dialog.InitialDirectory;return files;}
         public override string[] PickFolders(Window owner,OpenFolderDialog dialog)=>folders;
         public override string? SaveAs(Window owner,SaveFileDialog dialog)=>destination;
         public override bool Confirm(Window owner,string message,string title)=>yes;
@@ -233,12 +269,12 @@ public partial class Shell
                 var row=s.PageBody.Children.OfType<Border>().First(b=>Nodes<TextBlock>(b).Any(t=>t.Text==title));
                 Click(Nodes<Button>(row).First());
             }
-            void Dialog(Action launch,string title,Action<Window> verify)
+            void Dialog(Action launch,string title,Action<Window> verify,Window? owner=null)
             {
                 Exception? error=null;
                 bool opened=false;
                 s.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
-                    var w=s.OwnedWindows.OfType<Window>().FirstOrDefault(d=>d.IsVisible);
+                    var w=(owner??s).OwnedWindows.OfType<Window>().FirstOrDefault(d=>d.IsVisible);
                     if(w==null) return;
                     try {opened=true;if(w.Title!=title)throw new Exception("Unexpected dialog "+w.Title);verify(w);}
                     catch(Exception ex){error=ex;}
@@ -695,6 +731,79 @@ public partial class Shell
                 Assert(s.PageTitle.Text==title,"Settings navigation · "+title);
             }
             void Section(string title)=>Click(Find(s.Sections,title));
+            {
+                var modelServer=new EspServer();
+                using var modelClient=new System.Net.Http.HttpClient(modelServer){BaseAddress=new("http://127.0.0.1:8080/")};
+                var catalogCheck=Basalt.CheckCatalog(modelClient);
+                UntilReady(()=>catalogCheck.IsCompleted);
+                catalogCheck.GetAwaiter().GetResult();
+                Assert(modelServer.loads==1 && modelServer.model=="Available","Only a currently listed backend model reaches the load endpoint");
+                var priorEngines=s.library.Engines;
+                var inputs=(env.files,env.folders,env.yes,env.explorerFolder);
+                s.library.Engines=new();
+                env.yes=false;env.files=[];
+                Section("Models");Setting(LocationsPage);
+                string Folder(string leaf)=>Directory.CreateDirectory(Path.Combine(dir.FullName,leaf)).FullName;
+                void Pick(string label,string folder){
+                    env.folders=[folder];
+                    Click(Find(s.PageBody,label));
+                }
+                var basaltRoot=Folder("Portable Basalt");
+                var strataRoot=Folder("Portable Strata");
+                File.WriteAllText(Path.Combine(basaltRoot,"basalt.exe"),"fixture");
+                File.WriteAllText(Path.Combine(strataRoot,"Strata.exe"),"fixture");
+                Pick("Choose… · Basalt installation",strataRoot);
+                Assert(s.Profile.InstallFolder=="","Reject wrong installation");
+                Pick("Choose… · Basalt installation",basaltRoot);
+                Pick("Choose… · Strata installation",strataRoot);
+                for(int i=1;i<=4;i++)Pick($"Choose… · Basalt model folder {i}",Folder("Models "+i));
+                Pick("Choose… · Strata model folder 1",other);
+                Pick("Change… · Basalt model folder 2",Folder("Models 1"));
+                var persistedLocations=System.Text.Json.JsonSerializer.Deserialize<Library>(File.ReadAllText(data))!.Engines;
+                Assert(persistedLocations.Basalt.InstallFolder==basaltRoot && persistedLocations.Strata.InstallFolder==strataRoot &&
+                    persistedLocations.Basalt.ModelFolders.Count==4 && persistedLocations.Basalt.ModelFolders[1]==Folder("Models 2") &&
+                    persistedLocations.Strata.ModelFolders.SequenceEqual(new[]{other}) && !Nodes<Button>(s.PageBody).Any(b=>Equals(b.ToolTip,"Choose… · Basalt model folder 5")),
+                    "Backend folders persist independently, reject duplicates and cap at four");
+                Pick("Change… · Basalt model folder 2",Folder("Replacement"));
+                Click(Find(s.PageBody,"Open · Basalt model folder 2"));
+                Assert(env.explorerFolder==Folder("Replacement"),"Changed folder opens in Explorer");
+                Click(s.ReturnButton);
+                Click(s.ModelButton);Choose("Browse · "+Folder("Models 1"));
+                Assert(env.pickedDirectory==Folder("Models 1"),"Model shortcut opens the selected folder");
+                Click(s.ModelButton);Choose("Manage model folders…");
+                var rawPack=Path.Combine(Folder("Models 1"),"unconfigured.basalt");
+                File.WriteAllText(rawPack,"{}");
+                env.files=[rawPack];env.notice="";
+                Click(Find(s.PageBody,"Choose profile… · Basalt model folder 1"));
+                Assert(env.notice=="Engine setup" && s.Profile.Config=="","Profile picker rejects raw model files even with a typed path");
+                env.files=[];
+                foreach(var backendName in new[]{"Basalt","Strata"}){
+                    var legacyProfile=new EngineProfile{Program=s.ProgramFor(backendName)!,Config=rawPack};
+                    try{EngineCommand(backendName,legacyProfile);throw new Exception("Legacy raw path accepted");}
+                    catch(InvalidDataException e) when(e.Message==ProfileRequired){}
+                    legacyProfile.Config=Path.ChangeExtension(rawPack,"json");
+                    var engineArgs=EngineCommand(backendName,legacyProfile).ArgumentList;
+                    Assert(engineArgs.Contains("--config") && engineArgs.Contains(legacyProfile.Config) && !engineArgs.Contains("--model"),
+                        backendName+" startup requires profiles and rejects legacy raw paths");
+                }
+                Click(Find(s.PageBody,"Remove · Basalt model folder 1"));
+                Click(Find(s.PageBody,"Use automatic detection · Strata installation"));
+                Assert(Directory.Exists(Path.Combine(dir.FullName,"Models 1")) && s.Profile.ModelFolders.Count==3 &&
+                    s.library.Engines.Strata.InstallFolder=="" && s.Profile.InstallFolder==basaltRoot,"Removing shortcuts preserves files and other settings");
+                s.Profile.Program=Path.Combine(basaltRoot,"basalt.exe");
+                s.Profile.Auto=true;s.Profile.Fingerprint="prior";s.Profile.Config=file;
+                var alternateRoot=Folder("Different Basalt");
+                File.WriteAllText(Path.Combine(alternateRoot,"basalt.exe"),"fixture");
+                Pick("Change… · Basalt installation",alternateRoot);
+                Assert(s.Profile.Auto && s.Profile.InstallFolder==basaltRoot,"Cancelling installation change keeps launcher approval");
+                env.yes=true;
+                Pick("Change… · Basalt installation",alternateRoot);
+                Assert(!s.Profile.Auto && s.Profile.Program=="" && s.Profile.Config=="" && s.Profile.Fingerprint=="" &&
+                    s.ProgramFor("Basalt")==Path.Combine(alternateRoot,"basalt.exe") && s.Profile.ModelFolders.Count==3,
+                    "Changing installation resets launcher approval and retains model folders");
+                (env.files,env.folders,env.yes,env.explorerFolder)=inputs;
+                s.library.Engines=priorEngines;s.Save();
+            }
             s.SettingsQuery.Text="ESP";
             Section("Models");UntilReady(()=>s.settingsEsp!.IsEnabled);
             Assert(s.espState?.Enabled==true,"Settings reads server ESP");
@@ -951,7 +1060,7 @@ public partial class Shell
                 Setting("Migration mode");Choose(MigrationPolicy.Hybrid);
                 Assert(s.Policy("ChatGPT/chatgpt").Mode==MigrationPolicy.Hybrid && s.library.MigrationOverrides.Count==0,"Reset to global migration policy");
                 Click(s.ReturnButton);
-                VerifyMigration(s,dir.FullName,env,Assert,Pump,Dialog);
+                VerifyMigration(s,dir.FullName,env,Assert,Pump,(launch,title,verify)=>Dialog(launch,title,verify));
                 var savedFiles=env.files;
                 var savedFolders=env.folders;
                 bool savedYes=env.yes;
@@ -1124,6 +1233,35 @@ public partial class Shell
                 [new("/amdcpu/0","Core (Tctl/Tdie)","Temperature",62),new("/amdgpu/0","GPU Core","Temperature",61),
                  new("/intelgpu/0","GPU Core","Load",4),new("/amdgpu/0","GPU Core","Load",81),new("/intelgpu/0","GPU Core","Temperature",47)]);
             Assert(sensor==new PcSetup.Snapshot(62,"AMD",81,61) && PcSetup.Choose([],[])==new PcSetup.Snapshot(),"Sensor identity and unavailable values");
+            Assert(PcSetup.Choose([],[new("/intelcpu/0","Core #1","Temperature",56),
+                new("/intelcpu/0","Core #2","Temperature",61),new("/intelcpu/0","Core #2 Distance to TjMax","Temperature",95)]).Cpu==61,
+                "CPU fallback selects hottest valid core, ignoring temperature margins");
+            {
+                string FolderForTest(string leaf)=>Directory.CreateDirectory(Path.Combine(dir.FullName,leaf)).FullName;
+                var testHomeRoot=FolderForTest("Workspace source");
+                var backupHome=Path.Combine(dir.FullName,"Workspace backup");
+                var testData=new Library([], [new Chat("",[new("Private fixture",[])]){General=true}]);
+                testData.Engines.Basalt.Auto=true;
+                var learnedRoot=Directory.CreateDirectory(Path.Combine(testHomeRoot,"Memory",testData.MemoryStore.ToString("N"))).FullName;
+                File.WriteAllText(Path.Combine(learnedRoot,"notes.txt"),"test");
+                File.WriteAllText(Path.Combine(testHomeRoot,"workspace.json"),System.Text.Json.JsonSerializer.Serialize(testData));
+                foreach(var bucket in new[]{"History","Attachments"})
+                    File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(testHomeRoot,bucket)).FullName,"data"),"fixture");
+                WorkspaceBackup.Copy(testHomeRoot,Path.Combine(testHomeRoot,"Memory"),backupHome,false);
+                var testId=Guid.NewGuid().ToString("N");
+                var restoredRoot=Path.Combine(testHomeRoot,"Workspaces",testId);
+                WorkspaceBackup.Copy(backupHome,Path.Combine(backupHome,"Memory"),restoredRoot,true);
+                WorkspaceBackup.Select(testHomeRoot,testId);
+                var copyData=System.Text.Json.JsonSerializer.Deserialize<Library>(File.ReadAllText(Path.Combine(WorkspaceBackup.Active(testHomeRoot),"workspace.json")))!;
+                Assert(!copyData.Engines.Basalt.Auto && !copyData.HistorySync.Startup && copyData.Chats.Single().Turns.Single().Text=="Private fixture" &&
+                    File.Exists(Path.Combine(restoredRoot,"Attachments","data")) && File.Exists(Path.Combine(restoredRoot,"History","data")) &&
+                    File.Exists(Path.Combine(restoredRoot,"Memory",testData.MemoryStore.ToString("N"),"notes.txt")),"Restore preserves private workspace data without relaunching services");
+                WorkspaceBackup.Select(testHomeRoot,"original");
+                File.AppendAllText(Path.Combine(backupHome,"Attachments","data"),"corrupted");
+                try{WorkspaceBackup.Copy(backupHome,Path.Combine(backupHome,"Memory"),Path.Combine(dir.FullName,"invalid-copy"),true);throw new Exception("Altered backup accepted");}
+                catch(IOException ex) when(ex.Message.Contains("verification failed")){}
+                Assert(WorkspaceBackup.Active(testHomeRoot)==testHomeRoot,"Altered backup refused and original workspace retained");
+            }
             var memoryChat=new Chat(original.Folder,[new Turn("We prefer compact windows.",[])]);
             s.library.Chats.Add(memoryChat);
             string scope=s.MemoryKey(memoryChat);
@@ -1316,6 +1454,15 @@ public partial class Shell
             a.Turns.Add(new("First task",[]));var one=s.Generate(a.Turns);
             s.NewTemporary();var b=s.Current;
             b.Turns.Add(new("Second task",[]));var two=s.Generate(b.Turns);
+            s.OpenChatWindow(a);
+            Assert(s.WaitForChat(a,s.Active(a.Turns)!.Cancel.Token,true).IsCompletedSuccessfully && ReferenceEquals(s.Current,b),
+                "Detached workspace tools keep the main chat in place");
+            Dialog(()=>accepted=prompts.Approve(s,"Detached request",s.Active(a.Turns)!.Cancel.Token),"Allow this project action?",w=>{
+                Assert(w.Owner==s.chatWindows[a],"Approval belongs to the correct detached chat");
+                Click(Find(w,"Deny"));
+            },s.chatWindows[a]);
+            Assert(!accepted && ReferenceEquals(s.Current,b),"Detached denial preserves active chat");
+            s.chatWindows[a].Close();
             var paused=s.WaitForChat(a,s.Active(a.Turns)!.Cancel.Token);
             Assert(!paused.IsCompleted && s.Active(a.Turns)!.Status=="Waiting for chat","Tool waits for its own chat");
             s.VisitJob(s.Active(a.Turns)!);Pump(paused);

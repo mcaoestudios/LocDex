@@ -53,6 +53,14 @@ public partial class Shell
             if(!Owned || selected==null || !await StopSelected(false) || Owned)throw new IOException(name+" ordinary stop failed "+connection);
             Console.WriteLine("PASS "+name+" auto-start and normal stop");
             await StartSelected();
+            profile.Restart=true;
+            nextRestart=DateTime.MinValue;
+            var originalProcess=ownedEngine??throw new IOException("No fixture server");
+            originalProcess.Kill(true);
+            for(int turn=0;turn<100 && (ownedEngine==originalProcess || !Owned || connecting || selected==null);turn++)await Task.Delay(200,ct);
+            if(ownedEngine==originalProcess || !Owned || selected==null || connecting || nextRestart<=DateTime.UtcNow)
+                throw new IOException(name+" crash recovery failed "+connection);
+            Console.WriteLine("PASS "+name+" owned fixture crash recovery with cooldown");
             if(!Owned || !await StopSelected(true) || Owned)throw new IOException(name+" force stop failed");
             Console.WriteLine("PASS "+name+" manual start and force stop");
             var cmd=EngineCommand(name,profile);

@@ -95,7 +95,7 @@ internal sealed partial class MonitorReader : IDisposable
     [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemoryStatus value);
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out ulong idle,out ulong kernel,out ulong user);
     ulong previousIdle,previousTotal;
-    DateTime nextTemperature;
+    DateTime nextTemperature,nextDetection;
     double? cpuTemperature;
     PcSetup? pc;
     PcSetup.Snapshot sensors=new();
@@ -104,7 +104,10 @@ internal sealed partial class MonitorReader : IDisposable
         if(DateTime.UtcNow>=nextTemperature)
         {
             nextTemperature=DateTime.UtcNow.AddSeconds(5);
-            pc??=PcSetup.Detect();
+            if(pc==null || (cpuTemperature==null && DateTime.UtcNow>=nextDetection)){
+                pc=PcSetup.Detect();
+                nextDetection=DateTime.UtcNow.AddMinutes(2);
+            }
             sensors=pc.Read();
             cpuTemperature=sensors.Cpu;
             await Task.CompletedTask;
@@ -115,7 +118,7 @@ internal sealed partial class MonitorReader : IDisposable
     {
         try
         {
-            using var reader=new MonitorReader{pc=detected};
+            using var reader=new MonitorReader{pc=detected,nextDetection=DateTime.UtcNow.AddMinutes(2)};
             if(GetSystemTimes(out reader.previousIdle,out var kernel,out var user))
                 reader.previousTotal=kernel+user;
             var metrics=reader.Get(Backend+"/metrics",CancellationToken.None);
@@ -158,6 +161,7 @@ internal sealed partial class MonitorReader : IDisposable
             previousTotal=total;previousIdle=idle;
         }
         Gauge("cpu",utilization,100,"%");
+        temperature??=Number(hardware,"cpu_temp_c")??Number(hardware,"cpu_package_temp_c");
         Gauge("cpuTemp",temperature is >0 and <150?temperature:null,100," °C");
         var gpu=ArrayItems(hardware,"gpus").FirstOrDefault();
         if(gpu.ValueKind!=JsonValueKind.Object)gpu=DriverSample();

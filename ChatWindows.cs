@@ -78,12 +78,14 @@ public partial class Shell
             if(follow)view.ScrollToEnd();
             window.Title=chat.Title;
             send.Content=job!=null?"Stop":"Send";
-            status.Text=job?.Return!=null?"Open in main window to continue this tool request.":job?.Status??(failures.TryGetValue(chat.Turns,out var failure)?failure.Split('\n')[0]:selected??"Local chat");
+            main.Content=job?.Return!=null?"Continue in workspace":"Open in main window";
+            status.Text=job?.Return!=null?"This request needs the main workspace.":job?.Status??(failures.TryGetValue(chat.Turns,out var failure)?failure.Split('\n')[0]:selected??"Local chat");
             send.IsEnabled=job!=null || (Available(chat) && !windowSends.Contains(chat));
         }
         popoutRefresh.Add(chat,Refresh);
         main.Click+=(_,_)=>{
             if(!Available(chat)){desktop.Notice(window,"Restore this chat or project to continue.","Chat unavailable");return;}
+            if(pendingReview!=null || copying)return;
             if(archiveSource!=null)CloseArchive(this,new());
             if(inSettings)ReturnToChat(this,new());
             OpenFromTray();Open(chat);RevealComposer();

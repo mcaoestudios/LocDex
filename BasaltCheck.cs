@@ -110,7 +110,7 @@ public partial class Shell
                 foreach(string bad in new[]{"data: {\"error\":{}}\ndata: [DONE]","data: {\"choices\":[]}"})
                 {
                     try{await Basalt.ReadReply(new StringReader(bad),1,_=>{},default);throw new Exception("Malformed stream accepted");}
-                    catch(InvalidDataException){Console.WriteLine("PASS Incomplete or error stream rejected");}
+                    catch(Exception ex) when(ex is InvalidDataException or EndOfStreamException){Console.WriteLine("PASS Incomplete or error stream rejected");}
                 }
                 app.Shutdown(0);
             }

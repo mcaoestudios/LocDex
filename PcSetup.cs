@@ -101,7 +101,11 @@ internal sealed record PcSetup(string Cpu,string[] Gpus,string? Sensors)
     {
         double? Temp(IEnumerable<Reading> set,string label)=>set.FirstOrDefault(x=>x.Kind=="Temperature" && x.Name==label && x.Value is >0 and <150)?.Value;
         var cpu=samples.Where(x=>x.Parent.Contains("cpu/",StringComparison.OrdinalIgnoreCase));
-        var temp=Temp(cpu,"CPU Package")??Temp(cpu,"Core (Tctl/Tdie)")??Temp(cpu,"Core Max");
+        var temp=Temp(cpu,"CPU Package")??Temp(cpu,"Core (Tctl/Tdie)")??Temp(cpu,"CPU (Tctl/Tdie)")??
+            Temp(cpu,"CPU Die (average)")??Temp(cpu,"Core Max")??Temp(cpu,"Core Average")??
+            cpu.Where(x=>x.Kind=="Temperature" && x.Value is >0 and <150 &&
+                (x.Name.StartsWith("CPU Core #") || x.Name.StartsWith("Core #")) && !x.Name.Contains("Distance"))
+                .Select(x=>(double?)x.Value).Max();
         var gpu=samples.Where(x=>x.Parent.Contains("gpu/",StringComparison.OrdinalIgnoreCase) && names.ContainsKey(x.Parent))
             .GroupBy(x=>x.Parent).Select(g=>new Snapshot(temp,names[g.Key],
                 g.FirstOrDefault(x=>x.Kind=="Load" && x.Name=="GPU Core" && x.Value is >=0 and <=100)?.Value,

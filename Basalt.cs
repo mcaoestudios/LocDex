@@ -8,7 +8,7 @@ namespace LocDex;
 
 internal record EspState(string Model,bool Enabled);
 
-internal record ModelState(string Name,int Context,bool Loaded,bool Loading,bool Images);
+internal record ModelState(string Name,int Context,bool Loaded,bool Loading,bool Images,bool? Tools=null,bool? Reasoning=null);
 public record TokenStats(int Prompt,int Generated,int Cached,int Limit);
 
 internal static partial class Basalt
@@ -63,8 +63,9 @@ internal static partial class Basalt
         var h=await Get("health",ct);
         if(h.GetProperty("service").GetString()!=Service || h.GetProperty("status").GetString()!="ok")
             throw new InvalidDataException("The local service is not ready.");
+        bool? Flag(string field)=>h.TryGetProperty(field,out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False?value.GetBoolean():null;
         return new(h.GetProperty("model").GetString()!,h.TryGetProperty("max_context",out var limit)&&limit.ValueKind==JsonValueKind.Number?limit.GetInt32():0,
-            h.GetProperty("loaded").GetBoolean(),h.TryGetProperty("loading",out var loading) && loading.ValueKind==JsonValueKind.True,h.TryGetProperty("images",out var images) && images.ValueKind==JsonValueKind.True);
+            h.GetProperty("loaded").GetBoolean(),h.TryGetProperty("loading",out var loading) && loading.ValueKind==JsonValueKind.True,Flag("images")==true,Flag("tools")??Flag("supports_tools"),Flag("reasoning")??Flag("supports_reasoning"));
     }
 
     public static async Task<string[]> Models(CancellationToken ct)
@@ -79,10 +80,12 @@ internal static partial class Basalt
         var status=await Get("status",ct);
         if(status.GetProperty("busy").GetBoolean() || status.GetProperty("queued").GetInt32()>0)
             throw new InvalidDataException(Engine+" is busy. Wait for the other request to finish.");
+        if(!(await Models(ct)).Contains(model,StringComparer.Ordinal))
+            throw new InvalidDataException($"{Engine} no longer lists this model. Refresh models and choose again.");
         using var response=await http.PostAsJsonAsync("v1/load",new {model},ct);
         response.EnsureSuccessStatusCode();
         var loaded=await Health(ct);
-        if(!loaded.Loaded || loaded.Name!=model)throw new InvalidDataException("Basalt did not confirm the model change.");
+        if(!loaded.Loaded || loaded.Name!=model)throw new InvalidDataException(Engine+" did not confirm the model change.");
     }
 
     static async Task<object[]> Messages(Turn[] turns,string root,bool allowFiles,bool images,CancellationToken ct)
@@ -228,7 +231,7 @@ internal static partial class Basalt
             using var request=new HttpRequestMessage(HttpMethod.Post,"v1/chat/completions"){Content=JsonContent.Create(payload)};
             return await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
         },busy,ct);
-        if((int)response.StatusCode==400)throw new InvalidDataException("Basalt rejected the input. Check attachment formats and context length.");
+        if((int)response.StatusCode==400)throw new InvalidDataException(Engine+" rejected the input. Check attachment formats and context length.");
         response.EnsureSuccessStatusCode();
         using var reader=new StreamReader(await response.Content.ReadAsStreamAsync(ct));
         return await ReadReply(reader,limit,delta,ct,thinking,calls);
@@ -248,12 +251,12 @@ internal static partial class Basalt
                 if(finish=="tool_calls" && calls?.Count>0)return stats;
                 if(calls?.Count>0)throw new InvalidDataException("Incomplete tool request.");
                 if(finish=="length")throw new InvalidDataException("Generation reached its limit.");
-                if(!content || finish!="stop")throw new InvalidDataException("Basalt returned no complete answer.");
+                if(!content || finish!="stop")throw new InvalidDataException(Engine+" returned no complete answer.");
                 return stats;
             }
             using var doc=JsonDocument.Parse(data);
             var packet=doc.RootElement;
-            if(packet.TryGetProperty("error",out _))throw new InvalidDataException("Basalt reported a generation error.");
+            if(packet.TryGetProperty("error",out _))throw new InvalidDataException(Engine+" reported a generation error.");
             if(packet.TryGetProperty("usage",out var u) && u.ValueKind==JsonValueKind.Object)
                 stats=new(u.GetProperty("prompt_tokens").GetInt32(),u.GetProperty("completion_tokens").GetInt32(),
                     u.GetProperty("prompt_tokens_details").GetProperty("cached_tokens").GetInt32(),limit);
@@ -281,6 +284,6 @@ internal static partial class Basalt
                 {delta(text);content|=!string.IsNullOrWhiteSpace(text);}
             }
         }
-        throw new InvalidDataException("The stream ended before Basalt finished.");
+        throw new EndOfStreamException("The stream ended before "+Engine+" finished.");
     }
 }

@@ -95,12 +95,12 @@ public partial class Shell
                 "General"=>"send enter shortcut startup mode code chat minimise minimize tray background",
                 "Appearance"=>"accent colour color zoom compact contrast theme layout menu bar tabs usage indicators cache circles",
                 "Voice"=>"microphone audio dictation speech recognition samples preview Kokoro Whisper noise suppression conversation British American "+string.Join(" ",Kokoro.Voices.Values),
-                "Models"=>"strata start stop force setup engine backend port local AI ESP configuration Basalt service tools timeout tasks work preferences",
+                "Models"=>"connection check diagnostics capabilities crash restart installation folders locations model paths directories strata start stop force setup engine backend port local AI ESP configuration Basalt service tools timeout tasks work preferences",
                 "Personalization"=>"custom instructions prompt",
                 "Projects"=>"folder pin hidden restore workspace",
                 "Imports & migration"=>"automatic sync synchronisation synchronization refresh interval background import migrate export history Codex Claude Code ChatGPT ZIP JSON transcripts folders hybrid permissions live full migration",
                 "Memory"=>"semantic search summarise context compaction project notes automatic learning recall forget shared transcripts exports",
-                "Device storage"=>"workspace files attachments chats projects disk",
+                "Device storage"=>"backup back up restore workspace files attachments chats projects disk",
                 "Permissions"=>"access browser automation research attachments approval remember choices",
                 "Notifications"=>"sound task completion messages errors",
                 "Usage"=>"cache context tokens draft",
@@ -130,7 +130,7 @@ public partial class Shell
         Preferences.Visibility = Visibility.Visible;
         Sidebar.IsEnabled = Desk.IsEnabled = Workspace.IsEnabled = false;
         SettingsQuery.Clear();
-        DrawSections(title==PolicyPage?MigrationPage:title);
+        DrawSections(title==LocationsPage?"Models":title==PolicyPage?MigrationPage:title);
         PageTitle.Text = title;
         PageBody.Children.Clear();
         SettingsScroll.ScrollToTop();
@@ -198,6 +198,7 @@ public partial class Shell
                 Link("Device storage","Review locally saved data.");
                 break;
             case "Device storage":
+                BackupOptions();
                 Option("Workspace",storage,File.Exists(storage) ? $"{new FileInfo(storage).Length:N0} bytes" : "Unsaved");
                 Option("Chats","Stored as plain text in your Windows profile.",library.Chats.Count.ToString());
                 Option("Projects","LocDex stores folder paths. It does not index your files.",library.Projects.Count.ToString());
@@ -217,6 +218,7 @@ public partial class Shell
                     Option("Project memory","Open a saved Code chat to manage notes and learned preferences for its project.");
                 else MemoryControl();
                 break;
+            case LocationsPage: LocationOptions();break;
             case "Models":
                 EngineOptions();
                 Option(Basalt.Engine+" · 127.0.0.1",connection,"Models…",picker:b=>Model(b,new()));
@@ -240,7 +242,7 @@ public partial class Shell
                 ToggleOption("Web research","Allow requests to look up information online.",library.AllowResearchRequests,()=>library.AllowResearchRequests=!library.AllowResearchRequests);
                 ToggleOption("Browser automation","Allow requests to interact with websites. Independent of web research.",library.AllowAutomationRequests,()=>library.AllowAutomationRequests=!library.AllowAutomationRequests);
                 Option("Project permissions",Current.General?"Select a Code chat to manage project tools.":"This chat only · "+Primary(Current.Folder)+"\nThe sandbox allows local reads, commands and edits in the primary project and system temp folders. Project files can be deleted. Leaving this chat resets access.");
-                if(!Current.General)Option("Automatic review","Basalt reviews explicit HTTPS links and new external text notes. Other exceptions and uncertain decisions come to you.");
+                if(!Current.General)Option("Automatic review",Basalt.Engine+" reviews explicit HTTPS links and new external text notes. Other exceptions and uncertain decisions come to you.");
                 if(!Current.General)
                     for (int i=0;i<Modes.Length;i++)
                     {
@@ -298,11 +300,14 @@ public partial class Shell
                 Option("Summary","Open the side panel for progress, subagents, outputs and sources. Pin it to keep it open when switching chats.");
                 Option("Start a chat","Choose a project, type in the composer and press "+SendLabel+". Saved chats appear under their project.");
                 Option("Find earlier work","Press Ctrl+K and search for text in your messages. Press Escape to clear the filter.");
-                Option("Local preview","Messages go to the local Basalt service. Code chats can request project tools.");
+                Option("Local AI","Messages go to the selected "+Basalt.Engine+" service. Code chats can request project tools.");
                 Link("Keyboard shortcuts","View available commands.");
                 Link("About LocDex","Version and runtime details.");
                 break;
             case "What’s new":
+                Link("Models","Manage installation paths, saved model folders, connection checks and optional crash recovery.");
+                Link("Device storage","Back up your workspace or restore a separate copy.");
+                Link("System status","Check CPU and GPU sensor availability.");
                 Link("Imports & migration","Bring Claude, Claude Code, Codex and ChatGPT history into LocDex.");
                 Link("Voice","Compare eight local Kokoro voices before choosing one.");
                 Link("Memory","Manage project memory and shared transcripts in one place.");
@@ -311,17 +316,21 @@ public partial class Shell
                 Option("Keyboard changes","Ctrl+U attaches files. Ctrl+Shift+A archives a chat.");
                 break;
             case "Troubleshooting":
-                Option("No replies","Use Start AI in Local AI Monitor, then refresh models in Configuration.");
+                Link("Models","Select Basalt or Strata and use Connection check. Match the local port, start AI and refresh models. For older direct model paths, choose a JSON server profile first.");
                 Link("Permissions","Check whether attachments are enabled.");
                 Link("Device storage","Check where files and chats are saved.");
                 break;
             case "System status":
                 Option("Workspace",storage,File.Exists(storage)?"Saved":"In memory");
-                Option("Model",connection);
+                Option("Model",connection,"Check",()=>_=DiagnoseEngine());
+                Option("Hardware sensors","Uses available Windows, GPU driver and LibreHardwareMonitor or OpenHardwareMonitor readings. No drivers are installed. Missing values appear as —.","Check",async ()=>{
+                    var report=await Task.Run(async ()=>{var pc=PcSetup.Detect();return pc.Cpu+"\n"+string.Join("\n",pc.Gpus)+"\nSensor provider · "+(pc.Sensors??"None detected")+"\n"+await MonitorReader.CheckSensors(pc);});
+                    if(!closing)desktop.Notice(this,report,"Hardware sensors");
+                });
                 Option("Browser","Private WebView2 research browser.",library.AllowResearchRequests?"On":"Off");
                 break;
             case "About LocDex":
-                Option("LocDex","Local AI desktop workspace","0.21.0");
+                Option("LocDex","Local AI desktop workspace","0.22.0");
                 UpdateOptions();
                 Option("Hardware detected at setup",PcSetup.Description(),"This PC");
                 Option("Windows desktop runtime",System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);

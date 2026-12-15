@@ -306,12 +306,17 @@ public partial class Shell
         if(general?!library.AllowResearchRequests:!Available(chat) || !library.Projects.Contains(chat.Folder))return null;
         var key=chat.Folder;
         string folder=general?"":Primary(key);
-        int startingMode=accessMode;
+        int startingMode=ReferenceEquals(Current,chat)?accessMode:0;
         string intent=chat.Turns.LastOrDefault(t=>t.Model==null)?.Text??"";
         string? reviewer=selected;
-        int Mode()
+        int CheckMode(bool workspace)
         {
-            if(ct.IsCancellationRequested || !ReferenceEquals(Current,chat) || chat.General!=general)return -1;
+            if(ct.IsCancellationRequested || chat.General!=general)return -1;
+            if(!ReferenceEquals(Current,chat)){
+                if(!workspace || general || !Available(chat) || !chatWindows.TryGetValue(chat,out var pop) || !pop.IsVisible ||
+                    chat.Folder!=key || !library.Projects.Contains(key) || Primary(key)!=folder)return -1;
+                return 0;
+            }
             if(general)return library.AllowResearchRequests?0:-1;
             if(!Available(chat) || chat.Folder!=key || Primary(key)!=folder)return -1;
             RefreshAccess();
@@ -320,7 +325,9 @@ public partial class Shell
         // This closure lives for one generation. Never put desktop authority in chat memory.
         bool computerAllowed=false;
         return new ProjectTools(folder,intent,async request=>{
-            await Dispatcher.InvokeAsync(()=>WaitForChat(chat,ct)).Task.Unwrap();
+            bool workspace=!general && !request.Computer && request.Tool is "list_files" or "read_file" or "write_file" or "run_command";
+            await Dispatcher.InvokeAsync(()=>WaitForChat(chat,ct,workspace)).Task.Unwrap();
+            int Mode()=>CheckMode(workspace);
             int mode=await Dispatcher.InvokeAsync(Mode);
             if(mode<0)return ProjectTools.Grant.Denied;
             if(await Dispatcher.InvokeAsync(()=>ProjectScope(chat)) is {} scope){
@@ -363,7 +370,7 @@ public partial class Shell
                     :request.Command
                     ?"This command will run outside the sandbox with your Windows file and network access."
                     :"This action requests access outside the workspace sandbox.";
-                var grant=AskProject(request,warning,ct,current==0 && startingMode==0 && accessMode==0);
+                var grant=AskProject(request,warning,ct,ReferenceEquals(Current,chat) && current==0 && startingMode==0 && accessMode==0);
                 return Mode()>=0?grant:ProjectTools.Grant.Denied;
             });
         }) {

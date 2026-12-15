@@ -156,9 +156,10 @@ public partial class Shell
         }
     }
 
-    async Task WaitForChat(Chat chat,CancellationToken ct)
+    async Task WaitForChat(Chat chat,CancellationToken ct,bool workspace=false)
     {
-        if(Current==chat || Active(chat.Turns) is not {} job)return;
+        if(ReferenceEquals(Current,chat) || Active(chat.Turns) is not {} job)return;
+        if(workspace && chatWindows.TryGetValue(chat,out var pop) && pop.IsVisible)return;
         job.Return=new(TaskCreationOptions.RunContinuationsAsynchronously);
         job.Status="Waiting for chat";
         RefreshPopout(chat);

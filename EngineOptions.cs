@@ -10,8 +10,7 @@ public partial class Shell
     readonly Dictionary<string,int> runningEngines=[];
     string EngineStatus(string name){
         if(runningEngines.TryGetValue(name,out var port))return $"{name} running on {port}";
-        var item=name=="Basalt"?library.Engines.Basalt:library.Engines.Strata;
-        return name+(File.Exists(item.Program) || detectedEngines.GetValueOrDefault(name)!=null?" installed":" not detected");
+        return name+(ProgramFor(name)!=null?" installed":" not detected");
     }
     async Task DetectEngines(bool first){
         if(installing || connecting || stoppingEngine)return;
@@ -31,7 +30,7 @@ public partial class Shell
                 if(a!=null || b!=null){
                     library.Engines.Selected=a??b!;
                     Profile.Port=a!=null?library.Engines.Basalt.Port:library.Engines.Strata.Port;
-                }else if(detectedEngines["Basalt"]==null && detectedEngines["Strata"]!=null)library.Engines.Selected="Strata";
+                }else if(ProgramFor("Basalt")==null && ProgramFor("Strata")!=null)library.Engines.Selected="Strata";
                 ConfigureEngine();
             }
         }finally{installing=false;RefreshEngineControls();}
@@ -40,20 +39,13 @@ public partial class Shell
     void SetupOptions(){
         string name=Basalt.Engine;
         var saved=Profile.Program;
-        string? path=File.Exists(saved)?saved:detectedEngines.GetValueOrDefault(name);
+        string? path=ProgramFor(name);
         string status=saved!="" && !File.Exists(saved)?"Saved launcher missing. Choose its new location. ":
             selected!=null?"Connected. ":"";
+        if(Profile.Config!="" && !IsServerProfile(Profile.Config))status=ProfileRequired+" ";
         Option("Find installed engines",string.Join(" · ",new[]{"Basalt","Strata"}.Select(EngineStatus)),
             installing?"Scanning…":"Scan again",async ()=>{await DetectEngines(false);await Connect();});
-        Option(name+" installation",status+(path??"Choose the installation folder if your copy is portable."),"Choose folder…",async ()=>{
-            if(installing || connecting || Owned || stoppingEngine || jobs.Count!=0)return;
-            var dir=desktop.PickFolders(this,new OpenFolderDialog{Title="Locate "+name}).FirstOrDefault();
-            if(dir==null)return;
-            var found=EngineSetup.Resolve(name,dir);
-            if(found==null){desktop.Notice(this,"Choose the engine’s installation folder or use Browse for a standalone launcher.",name);return;}
-            detectedEngines[name]=found;
-            await ChooseEngineFile(false,found);
-        });
+        Option(name+" installation",status+(path??(Profile.InstallFolder!=""?Profile.InstallFolder+" · Unavailable":"Choose the installation folder if your copy is portable.")),"Choose folder…",()=>SaveLocation(name,-1));
         if(path!=null)Option("Use this installation",path,"Configure…",()=>_=ChooseEngineFile(false,path));
         Option("Existing launcher","For a local executable that starts the service without arguments.","Browse…",()=>_=ChooseEngineFile(true));
         Option(name+" releases","Install or update from the developer’s GitHub releases. Keep the same installation path to reuse your settings.","Open GitHub",()=>{
@@ -62,32 +54,44 @@ public partial class Shell
         });
         if(saved!="")Option("Forget launcher","Keep the installed engine and models on disk.","Forget",()=>{
             if(Owned || connecting || stoppingEngine)return;
-            Change(()=>{Profile.Program="";Profile.Config="";Profile.Fingerprint="";Profile.Auto=false;});
+            Change(()=>{Profile.Program="";Profile.Config="";Profile.Fingerprint="";Profile.Restart=Profile.Auto=false;});
         });
     }
-    async Task ChooseEngineFile(bool launcher,string? program=null){
-        if(installing || connecting || Owned || stoppingEngine || jobs.Count!=0)return;
+    async Task ChooseEngineFile(bool launcher,string? program=null,string? folder=null){
+        if(installing || connecting || Owned || stoppingEngine || jobs.Count!=0){
+            desktop.Notice(this,"Finish any active tasks and stop AI started by LocDex before changing the startup configuration.",LocationsPage);
+            return;
+        }
         var p=Profile;
         string name=Basalt.Engine;
-        bool desktopApp=name=="Strata" && program!=null && !Path.GetFileName(program).Equals("python.exe",StringComparison.OrdinalIgnoreCase);
-        var path=desktopApp?program:desktop.PickFiles(this,new OpenFileDialog{Title="Choose "+name+" "+(launcher?"launcher":"model or configuration"),
-            Filter=launcher?"Windows application|*.exe":name=="Basalt"?"Basalt model or server profile|*.basalt;*.json":"Strata server profile|*.json"}).FirstOrDefault();
+        bool directLaunch=program!=null && !NeedsProfile(name,program);
+        var path=directLaunch?program:desktop.PickFiles(this,new OpenFileDialog{Title="Choose "+name+" "+(launcher?"launcher":"JSON server profile"),
+            InitialDirectory=launcher?"":folder??p.ModelFolders.FirstOrDefault(Directory.Exists)??"",
+            Filter=launcher?"Windows application|*.exe":name+" server profile|*.json"}).FirstOrDefault();
         if(path==null)return;
         try{
             if(!PcSetup.Local(path) || !File.Exists(path))throw new IOException("Choose a local file on a fixed drive.");
-            var next=new EngineProfile{Program=launcher?path:program!,Config=launcher || desktopApp?"":path,Port=p.Port,Auto=true};
+            var next=p.Copy();
+            if(launcher && !Path.GetExtension(path).Equals(".exe",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Choose a Windows executable.");
+            if(launcher)next.InstallFolder="";
+            next.Program=launcher?path:program!;
+            next.Config=launcher || directLaunch?"":path;
+            if(next.Program!=p.Program || next.Config!=p.Config)next.Restart=false;
+            next.Auto=true;
             if(!File.Exists(next.Program))throw new IOException("Choose an installed "+name+" launcher.");
-            if(!launcher && Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase)){
+            if(next.Config!=""){
+                if(!IsServerProfile(path))throw new InvalidDataException(ProfileRequired);
                 using var cfg=JsonDocument.Parse(await File.ReadAllBytesAsync(path));
+                if(cfg.RootElement.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("Choose a JSON server profile containing a configuration object.");
                 if(name=="Basalt" && cfg.RootElement.TryGetProperty("server",out var server)){
                     if(server.TryGetProperty("host",out var host) && host.GetString() is not ("127.0.0.1" or "localhost"))throw new IOException("Choose a loopback-only server configuration.");
                     if(server.TryGetProperty("port",out var port))next.Port=port.GetInt32();
                 }
             }
             if(next.Port is <1024 or >65535)throw new IOException("Choose a local port between 1024 and 65535.");
-            if(!desktop.Confirm(this,$"Start {name} now and whenever LocDex opens?\n\n{next.Program}\n{next.Config}\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
+            if(!desktop.Confirm(this,$"Start {name} now and whenever LocDex opens?\n\n{next.Program}\n{next.Config}\n\nAn existing server keeps its current model until restarted.\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
             next.Fingerprint=await Task.Run(()=>Signature(next));
-            if(connecting || Owned || jobs.Count!=0 || name!=Basalt.Engine)return;
+            if(connecting || Owned || jobs.Count!=0 || name!=Basalt.Engine || !ReferenceEquals(p,Profile))return;
             if(name=="Basalt")library.Engines.Basalt=next;else library.Engines.Strata=next;
             library.Engines.Configured=true;
             if(!Save()){if(name=="Basalt")library.Engines.Basalt=p;else library.Engines.Strata=p;return;}
