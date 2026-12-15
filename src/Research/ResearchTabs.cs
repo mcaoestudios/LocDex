@@ -58,6 +58,10 @@ public partial class Shell
         if(research!=null && researchChat!=chat)throw new InvalidOperationException("Another chat is using the research browser.");
         if(research==null)
         {
+            if(!RuntimeChecks.HasBrowser()){
+                desktop.Notice(this,RuntimeChecks.BrowserHelp,"Web research unavailable");
+                throw new InvalidOperationException(RuntimeChecks.BrowserHelp);
+            }
             researchChat=chat;
             research=new ResearchView {Visibility=Visibility.Hidden,ShowPage=ShowResearch,
                 Activity=message=>Active(chat.Turns)?.Work?.Activity(message)};

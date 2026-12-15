@@ -11,7 +11,8 @@ namespace LocDex;
 // Voice chat closes capture before the request goes to the user's selected model.
 internal sealed class WhisperInput(bool conversation) : WindowsSpeech
 {
-    internal static bool Supported=>OperatingSystem.IsWindowsVersionAtLeast(10,0,22000) &&
+    internal static bool Supported=>PlatformSupported && RuntimeChecks.CanTranscribe;
+    internal static bool PlatformSupported=>OperatingSystem.IsWindowsVersionAtLeast(10,0,22000) &&
         Avx2.IsSupported && Fma.IsSupported && (X86Base.CpuId(1,0).Ecx & (1<<29))!=0;
     const int Rate=16000;
     WhisperFactory? factory;

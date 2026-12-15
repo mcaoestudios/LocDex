@@ -38,7 +38,8 @@ public partial class Shell
         var waiting=jobs.Values.FirstOrDefault(j=>j.Cancel.Token==ct);
         if(waiting!=null && chatWindows.TryGetValue(waiting.Chat,out var pop) && pop.IsVisible && pop.WindowState!=WindowState.Minimized)
             dialog.Owner=pop;
-        bool alert=!dialog.Owner.IsActive;
+        // Windows can report the owner as active while minimisation is still in progress.
+        bool alert=dialog.Owner.WindowState==WindowState.Minimized || !dialog.Owner.IsActive;
         if(dialog.Owner.WindowState==WindowState.Minimized)
         {
             dialog.WindowStartupLocation=WindowStartupLocation.CenterScreen;

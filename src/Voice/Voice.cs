@@ -145,6 +145,7 @@ public partial class Shell
         if(conversation)
         {
             if(!useBasalt || selected==null){desktop.Notice(this,"Choose a connected local model first.","Voice chat");return;}
+            if(!RuntimeChecks.CanSpeak){desktop.Notice(this,RuntimeChecks.VoiceHelp,"Spoken replies unavailable");return;}
             if(Prompt.Text.Length>0 || pending.Count>0){desktop.Notice(this,"Send or clear the existing draft and attachments before starting voice chat.","Voice chat");return;}
             if(!explainedVoice && !desktop.Confirm(this,"LocDex will listen on your default microphone, send each spoken turn to the local model and read replies aloud. Transcripts follow this chat’s history settings. No audio files are saved. Tools are off for voice turns. Press Esc to end.","Start voice chat?"))return;
             explainedVoice=true;
@@ -230,7 +231,7 @@ public partial class Shell
         {
             if(voice==v){
                 StopVoice();
-                desktop.Notice(this,ex.Message+"\n\nCheck Windows microphone access and default audio devices. Whisper requires the Microsoft Visual C++ 2022 x64 runtime.","Voice unavailable");
+                desktop.Notice(this,ex.Message+"\n\nCheck Windows microphone access, audio devices and Settings → Help → System status.","Voice unavailable");
             }
         }
         finally

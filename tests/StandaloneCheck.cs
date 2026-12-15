@@ -1,5 +1,8 @@
 #if FLOW_TEST
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Windows.Input;
 namespace LocDex;
 public partial class Shell
@@ -12,15 +15,27 @@ public partial class Shell
             var result=CommandRunner.Execute(temp.FullName,false,"run_command","","Write-Output 'workspace ready'",false,default).GetAwaiter().GetResult();
             if(result.Code!=0 || result.Output.Trim()!="workspace ready")throw new InvalidOperationException("Sandbox startup");
             Console.WriteLine("PASS Standalone sandbox invocation");
-            var save=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LocDex","History","Codex.zip");
             string copy=Directory.CreateDirectory(Path.Combine(temp.FullName,"History")).FullName;
-            File.Copy(save,Path.Combine(copy,"Codex.zip"));
+            using(var zip=ZipFile.Open(Path.Combine(copy,"Codex.zip"),ZipArchiveMode.Create)){
+                var lines=Enumerable.Range(1,3400).Select(i=>new ArchiveLine(i%2==1?"You":"Codex",
+                    "Synthetic message "+i+(i%3==0?"\nReview the test project.\nReport results.":""))).ToArray();
+                var index=new ArchiveIndex();
+                index.Projects["project"]=new("Fixture",[temp.FullName],false);
+                index.Chats["fixture"]=new("fixture","Synthetic conversation","project",0,false,false,lines.Length);
+                using(var file=zip.CreateEntry("index.json").Open())JsonSerializer.Serialize(file,index);
+                using(var file=zip.CreateEntry(Convert.ToHexString(SHA256.HashData("fixture"u8))+".json").Open())
+                    JsonSerializer.Serialize(file,lines);
+            }
             var s=new Shell(Path.Combine(temp.FullName,"scratch.json")){Opacity=0,ShowInTaskbar=false,ShowActivated=false};
+            s.library.HistorySync.OnLibrary=false;
+            s.library.HistorySync.OnChat=false;
             s.Show();
             s.OpenArchive("Codex");
             var chat=s.archiveIndex.Chats.Values.OrderByDescending(c=>c.Count).First();
             s.ReadArchive(chat);
             if(!s.ArchiveView.IsVisible || s.archiveLines.Count!=chat.Count || chat.Count<1)throw new InvalidOperationException("Archive unavailable");
+            s.UpdateLayout();
+            s.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             s.UpdateLayout();
             var reader=s.ArchiveReader;
             bool Rendered(int i)=>s.ArchiveThread.ItemContainerGenerator.ContainerFromIndex(i)!=null;
@@ -43,7 +58,8 @@ public partial class Shell
                 Middle(Mouse.PreviewMouseUpEvent);
                 s.UpdateLayout();
                 if(s.panViewer!=null || reader.IsMouseCaptured || PanStep(3)!=0 || PanStep(100)<=0 ||
-                    reader.ScrollableHeight-reader.VerticalOffset<1)throw new InvalidOperationException("Drag release");
+                    reader.ScrollableHeight-reader.VerticalOffset<1)throw new InvalidOperationException(
+                        $"Drag release: captured={reader.IsMouseCaptured} offset={reader.VerticalOffset} max={reader.ScrollableHeight}");
                 Console.WriteLine("PASS Middle click, Escape, drag scroll and release");
                 reader.ScrollToTop();s.UpdateLayout();
                 if(!Rendered(0) || reader.VerticalOffset!=0 || Rendered(chat.Count-1))
@@ -60,7 +76,7 @@ public partial class Shell
             s.Close();
             return 0;
         }
-        catch(Exception e){Console.WriteLine(e.GetType().Name+" "+e.StackTrace);return 1;}
+        catch(Exception e){Console.WriteLine(e);return 1;}
         finally{temp.Delete(true);}
     }
 }

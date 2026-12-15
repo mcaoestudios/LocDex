@@ -147,6 +147,8 @@ public partial class Shell
                 Link("Keyboard shortcuts","See all available commands.");
                 break;
             case "Voice":
+                if(!RuntimeChecks.CanSpeak || (WhisperInput.PlatformSupported && !RuntimeChecks.CanTranscribe))
+                    Link("System status","Missing voice runtime. Check Microsoft Visual C++ x64. Dictation can use an installed Windows recogniser.");
                 Option("Conversation voice","Use ▶ to preview a Kokoro voice. Select its name to use it in conversations.",Kokoro.Label(library.SpeechVoice),picker:VoiceMenu);
                 Option("Speech recognition","Dictation fills the composer. Voice chat sends each transcript to your selected local model. Recognition runs on this PC.",WhisperInput.Supported?"Whisper Base English Q5":"Windows speech");
                 if(WhisperInput.Supported)
@@ -334,10 +336,11 @@ public partial class Shell
                     var report=await Task.Run(async ()=>{var pc=PcSetup.Detect();return pc.Cpu+"\n"+string.Join("\n",pc.Gpus)+"\nSensor provider · "+(pc.Sensors??"None detected")+"\n"+await MonitorReader.CheckSensors(pc);});
                     if(!closing)desktop.Notice(this,report,"Hardware sensors");
                 });
+                ShowRuntimeOptions();
                 Option("Browser","Private WebView2 research browser.",library.AllowResearchRequests?"On":"Off");
                 break;
             case "About LocDex":
-                Option("LocDex","Local AI desktop workspace","0.23.0");
+                Option("LocDex","Local AI desktop workspace","0.23.1");
                 UpdateOptions();
                 Option("Hardware detected at setup",PcSetup.Description(),"This PC");
                 Option("Windows desktop runtime",System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);

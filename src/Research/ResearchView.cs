@@ -30,7 +30,7 @@ internal sealed class ResearchView : DockPanel, IDisposable
         view.Loaded+=async (_,_)=>{
             if(view.configured)return;
             try {view.web.IsEnabled=true;await view.Visit(url,view.closed.Token);}
-            catch(Exception){view.address.Text="Unable to open "+url.Host;}
+            catch(Exception){view.address.Text=RuntimeChecks.HasBrowser()?"Unable to open "+url.Host:RuntimeChecks.BrowserHelp;}
         };
         return view;
     }

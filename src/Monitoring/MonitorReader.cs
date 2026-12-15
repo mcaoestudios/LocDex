@@ -121,12 +121,11 @@ internal sealed partial class MonitorReader : IDisposable
             using var reader=new MonitorReader{pc=detected,nextDetection=DateTime.UtcNow.AddMinutes(2)};
             if(GetSystemTimes(out reader.previousIdle,out var kernel,out var user))
                 reader.previousTotal=kernel+user;
-            var metrics=reader.Get(Backend+"/metrics",CancellationToken.None);
+            // Setup has no selected backend yet. Only report hardware detected on this PC.
             var temperature=await reader.Temperature(CancellationToken.None);
             await Task.Delay(200);
-            using var data=await metrics;
             var sample=new MonitorSample();
-            reader.Hardware(sample,Field(data?.RootElement??default,"hardware"),temperature);
+            reader.Hardware(sample,default,temperature);
             var labels=new Dictionary<string,string>{
                 ["cpu"]="CPU usage",["cpuTemp"]="CPU temperature",["ram"]="RAM",
                 ["gpu"]="GPU usage",["gpuTemp"]="GPU temperature",["vram"]="VRAM",["power"]="GPU power"};

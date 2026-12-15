@@ -89,7 +89,9 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.23.0** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Bundled Whisper recognition needs Windows 11 and a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements). Other PCs use an installed Windows speech recogniser. Spoken replies use Kokoro. Your inference engine and model need additional disk space and memory. You can update the engine independently of LocDex. Web research uses Microsoft Edge WebView2. No separate AI monitor or workspace index service is required.
+The **v0.23.1** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
+
+Setup checks the PC for optional voice and browser components. Open **Settings → Help → System status** to check again or get missing components from Microsoft. Whisper needs Windows 11, a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements) and the Visual C++ x64 runtime. Dictation can also use an installed Windows speech recogniser. Spoken replies use Kokoro and require Visual C++ x64. Web research needs Microsoft Edge WebView2.
 
 ## Get started
 

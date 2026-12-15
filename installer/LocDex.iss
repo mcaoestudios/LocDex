@@ -68,7 +68,7 @@ var
   CodexPath, ClaudePath: TNewEdit;
   ImportCodex, ImportClaude: TNewCheckBox;
   ExportsPage: TInputFileWizardPage;
-  RestartReason, SensorReport, SandboxReport, GitReport: String;
+  RestartReason, SensorReport, SandboxReport, GitReport, RuntimeReport: String;
 
 function CanLaunch(): Boolean;
 begin
@@ -264,6 +264,7 @@ var
   Later: String;
 begin
   Result := 'Memory folder ready. ' + SensorReport + #13#10 + GitReport + #13#10#13#10;
+  if RuntimeReport<>'' then Result := Result + RuntimeReport + #13#10#13#10;
   Later := '';
   if not ImportCodex.Checked then Later := 'Codex';
   if not ImportClaude.Checked then
@@ -311,6 +312,9 @@ begin
   begin
     if GetArrayLength(Lines)>=4 then SensorReport := Lines[GetArrayLength(Lines)-2];
     if GetArrayLength(Lines)>=5 then GitReport := Lines[GetArrayLength(Lines)-3];
+    if GetArrayLength(Lines)>=6 then
+      if Pos('Missing: ', Lines[GetArrayLength(Lines)-4])=1 then
+        RuntimeReport := Lines[GetArrayLength(Lines)-4];
   end;
 #ifdef TestSetup
   if ExpandConstant('{param:TESTSANDBOX|}') <> '' then

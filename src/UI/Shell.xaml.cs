@@ -103,6 +103,7 @@ public partial class Shell : Window
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/Scrollbars.xaml",UriKind.Relative)});
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
 #if FLOW_TEST
+        if(args.Contains("--portability-check"))return CheckPortability();
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();

@@ -42,6 +42,8 @@ LocDex closes microphone capture before sending a spoken turn and resumes listen
 
 ### Recognition requirements
 
+Starting with v0.23.1, setup checks for Microsoft Visual C++ x64 runtime files used by Whisper, RNNoise and Kokoro. If needed, get the [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) and reopen LocDex after installing it. Web research and browser tabs require the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download). Missing components do not block text chat. **Settings → Help → System status** checks the current PC again.
+
 The installer supports Windows x64 from Windows 10 build 19041. The bundled Whisper route specifically checks for **Windows 11 build 22000 or later** and **AVX2, FMA and F16C** CPU support. On PCs that miss this check, LocDex uses an installed Windows speech recogniser. That fallback needs a Windows recognition language. RNNoise settings apply to the Whisper route.
 
 The recognition fallback affects microphone input only. **Kokoro supplies the spoken replies.** In **Settings → Voice**, press the play button to hear a local sample before selecting a voice.
