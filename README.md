@@ -18,7 +18,7 @@ Switching to a local model is easier than moving months of work. The conversatio
 
 **Imagine picking up a 1,350-message Codex project.** You remember that the design changed somewhere around message 250. Open the history, drag across message numbers 250–380 and choose **Continue in Code**. Confirm the working folder, then ask your local model to compare that decision with the current code. You can keep the entire transcript for reference and give the model just the part you need.
 
-You can start from scratch too. Open **LocDex Chat** for everyday questions, dictate a draft, talk hands-free or allow a web lookup. Switch to **LocDex Code** when you want to work with files, commands, changes and Git.
+You can start from scratch too. Open **LocDex Chat** for everyday questions, dictate a draft, talk hands-free or allow a web lookup. Switch to **LocDex Code** when you want to work with files, commands, changes and Git. In [Settings → Git](docs/FEATURES.md#coding-and-git) you can clone a repository, review changes, draft a commit with your local model, push a branch and open a GitHub pull request.
 
 ## Switch between your libraries
 
@@ -52,14 +52,14 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.22.0** installer is about **175 MiB** and supports Windows 10 build 19041 or later on x64. Bundled Whisper recognition needs Windows 11 and a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements). Other PCs use an installed Windows speech recogniser. Spoken replies use Kokoro. Your inference engine and model need additional disk space and memory. You can update the engine independently of LocDex. Web research uses Microsoft Edge WebView2. No separate AI monitor or workspace index service is required.
+The **v0.23.0** installer is about **175 MiB** and supports Windows 10 build 19041 or later on x64. Bundled Whisper recognition needs Windows 11 and a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements). Other PCs use an installed Windows speech recogniser. Spoken replies use Kokoro. Your inference engine and model need additional disk space and memory. You can update the engine independently of LocDex. Web research uses Microsoft Edge WebView2. No separate AI monitor or workspace index service is required.
 
 ## Get started
 
 1. Download the [latest installer](https://github.com/mcaoestudios/LocDex/releases/latest/download/LocDex-Setup-x64.exe) and its [SHA-256 checksum](https://github.com/mcaoestudios/LocDex/releases/latest/download/LocDex-Setup-x64.exe.sha256). Verify the download before opening it.
 2. Run setup. Choose your memory folder, connect any existing histories and select the optional sandbox if you plan to use Code tools. You can add histories later under **Settings → Imports & migration**.
 3. Install [Basalt](https://github.com/jesdga95/basalt/releases/latest) or [Strata](https://github.com/Niko1221/Strata/releases/latest) if needed. Configure at least one model in that backend.
-4. Open **Settings → Models**. Choose the backend and match its local port. Connect to an existing server or configure a trusted launcher and JSON server profile. Use **Connection check**, then **Refresh models**.
+4. Open **Settings → Models**. Choose your backend and click **Start AI**. LocDex checks for a running service and looks for installed runtimes and server profiles. Review the paths before approving automatic launch. For a portable installation, choose **Installation & model folders**.
 5. Choose a model from the server list. Start a chat or add a project folder. For voice, open **Settings → Voice** to preview the voices.
 
 <details>
@@ -81,7 +81,7 @@ SHA-256 checks file integrity. It cannot authenticate the publisher if both file
 
 ## Before you grant access
 
-Local inference keeps the model request on your PC when you use a local backend. **Web searches, website visits, downloads and update checks use the network.** Commands, Git hooks and approved desktop actions can change files or send data. Review the [permission modes](docs/FEATURES.md#permissions) and [computer-use guide](COMPUTER-USE.md) before enabling tools.
+Local inference keeps the model request on your PC when you use a local backend. **Web searches, website visits, remote Git and GitHub actions, downloads and update checks use the network.** Commands, Git hooks and approved desktop actions can change files or send data. Review the [permission modes](docs/FEATURES.md#permissions) and [computer-use guide](COMPUTER-USE.md) before enabling tools.
 
 Workspace files and backups can contain private conversations, source material and attachments. Backups are unencrypted. When [reporting an issue](https://github.com/mcaoestudios/LocDex/issues), include the LocDex version, backend, Windows version and steps to reproduce. Remove personal paths, credentials, transcripts and screenshots of private work.
 

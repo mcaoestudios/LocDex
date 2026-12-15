@@ -23,6 +23,8 @@ public sealed class EngineProfile
     public int Port {get;set;}=8080;
     public string Program {get;set;}="";
     public string Config {get;set;}="";
+    public string ServerPython {get;set;}="";
+    public string CudaBin {get;set;}="";
     public string Fingerprint {get;set;}="";
     public bool Auto {get;set;}
     public bool Restart {get;set;}
@@ -77,9 +79,11 @@ public partial class Shell
         await Connect(start:Profile.Auto && Profile.Program!="");
         if(selected==null && Profile.Program=="" && !library.Engines.Configured && !inSettings && !closing)Page("Models");
     }
-    static string Signature(EngineProfile p){
-        string hash=Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(p.Program)+"\n"+p.Config)));
+    static string Signature(EngineProfile p,byte[]? profileBytes=null){
+        var runtime=p.ServerPython==""?"":"\n"+p.ServerPython+"\n"+p.CudaBin;
+        string hash=Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(p.Program)+"\n"+p.Config+runtime)));
         if(p.Config.EndsWith(".json",StringComparison.OrdinalIgnoreCase)){
+            if(profileBytes!=null)return hash+Convert.ToHexString(SHA256.HashData(profileBytes));
             using var cfg=File.OpenRead(p.Config);
             hash+=Convert.ToHexString(SHA256.HashData(cfg));
         }
@@ -104,6 +108,19 @@ public partial class Shell
         if(!IsServerProfile(p.Config))throw new InvalidDataException(ProfileRequired);
         if(name=="Basalt"){
             info.WorkingDirectory=Path.GetFileName(dir).Equals("bin",StringComparison.OrdinalIgnoreCase)?Directory.GetParent(dir)!.FullName:dir;
+            if(p.ServerPython!=""){
+                var script=Path.Combine(info.WorkingDirectory,"serve","server.py");
+                if(!File.Exists(script) || !File.Exists(p.ServerPython) || (p.CudaBin!="" && !Directory.Exists(p.CudaBin)))
+                    throw new InvalidDataException("Basalt runtime files are missing. Repair the backend or use Models → Configure to select its updated installation.");
+                info.FileName=p.ServerPython;
+                info.Environment["PYTHONUTF8"]="1";
+                if(p.CudaBin!=""){
+                    var bin=Path.GetFileName(p.CudaBin).Equals("x64",StringComparison.OrdinalIgnoreCase)?Path.GetDirectoryName(p.CudaBin):p.CudaBin;
+                    info.Environment["PATH"]=p.CudaBin+";"+bin+";"+info.Environment["PATH"];
+                }
+                foreach(var arg in new[]{"-B",script,"--config",p.Config,"--engine-bin",p.Program})info.ArgumentList.Add(arg);
+                return info;
+            }
             foreach(var arg in new[]{"serve","--config",p.Config})info.ArgumentList.Add(arg);
         }else{
             info.WorkingDirectory=Directory.GetParent(dir)?.FullName??dir;
@@ -111,6 +128,23 @@ public partial class Shell
             foreach(var arg in new[]{"-m","serve.server","--engine","strata","--config",p.Config,"--host","127.0.0.1","--port",p.Port.ToString()})info.ArgumentList.Add(arg);
         }
         return info;
+    }
+    Task<string>? startupFailure;
+    internal static async Task<string> ReadStartupFailure(StreamReader reader){
+        var buffer=new char[2048];
+        string tail="",reason="";
+        try{
+            int n;
+            while((n=await reader.ReadAsync(buffer).ConfigureAwait(false))>0){
+                var text=tail+new string(buffer,0,n).ToLowerInvariant();
+                if(text.Contains("out of memory") || text.Contains("outofmemory"))reason="Insufficient memory. Close other GPU workloads or choose a smaller configured model.";
+                else if(text.Contains("modulenotfounderror") || text.Contains("dll load failed"))reason="A runtime dependency is missing. Repair the backend’s Python environment and GPU libraries.";
+                else if(text.Contains("filenotfounderror") || text.Contains("no such file"))reason="A required file was missing. Check the model and file paths in the selected profile.";
+                else if(text.Contains("address already in use") || text.Contains("winerror 10048"))reason="The server port is occupied. Check the port in your backend profile and Models.";
+                tail=text.Length>64?text[^64..]:text;
+            }
+        }catch(Exception ex) when(ex is IOException or ObjectDisposedException){}
+        return reason;
     }
     async Task StartEngine(CancellationToken ct){
         using var linked=engineStart=CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -122,16 +156,25 @@ public partial class Shell
                 // Release the probe before HTTP so a single-client server can accept the health request.
                 probe.Close();
                 // An existing listener is never adopted, stopped or replaced.
-                await Basalt.Health(ct);
+                using var check=CancellationTokenSource.CreateLinkedTokenSource(ct);
+                check.CancelAfter(TimeSpan.FromSeconds(5));
+                try{await Basalt.Health(check.Token);}
+                catch(Exception) when(!ct.IsCancellationRequested){
+                    throw new InvalidDataException($"Port {Profile.Port} is in use but did not return a ready {Basalt.Engine} service. Check which server is running and match its port in Models. No process was replaced.");
+                }
                 return;
             }catch(SocketException ex) when(ex.SocketErrorCode==SocketError.ConnectionRefused){}
             if(!Owned){
                 var profile=Profile;
-                if(profile.Config!="" && !File.Exists(profile.Config))throw new InvalidDataException("The selected model or configuration file is missing.");
+                if(profile.Config!="" && !File.Exists(profile.Config))throw new InvalidDataException("The server profile is missing. Use Models → Configure to select an existing server JSON.");
                 if(!File.Exists(profile.Program) || !await Task.Run(()=>Signature(profile)==profile.Fingerprint,ct))
-                    throw new InvalidDataException("Launcher missing or configuration changed. Choose it again in Models.");
+                    throw new InvalidDataException("Launcher missing or configuration changed. Review and approve it again with Models → Configure.");
                 ct.ThrowIfCancellationRequested();
-                var proc=Process.Start(EngineCommand(Basalt.Engine,profile))??throw new IOException();
+                var command=EngineCommand(Basalt.Engine,profile);
+                command.RedirectStandardError=true;
+                var proc=Process.Start(command)??throw new IOException();
+                var stderr=proc.StandardError;
+                startupFailure=Task.Run(()=>ReadStartupFailure(stderr));
                 ownedEngine=proc;
                 proc.Exited+=(_,_)=>Dispatcher.InvokeAsync(()=>{
                     if(ownedEngine==proc){
@@ -145,7 +188,10 @@ public partial class Shell
             }
             while(true){
                 ct.ThrowIfCancellationRequested();
-                if(!Owned)throw new InvalidDataException("Launcher exited. Check the engine setup and refresh models.");
+                if(!Owned){
+                    string reason=startupFailure!=null && await Task.WhenAny(startupFailure,Task.Delay(500,ct))==startupFailure?await startupFailure:"";
+                    throw new InvalidDataException(Basalt.Engine+" exited before it was ready. "+(reason!=""?reason:"Open the backend directly to check its startup log, then verify its runtime and JSON profile in Models → Configure."));
+                }
                 try{var state=await Basalt.Health(ct);if(!state.Loading)return;}
                 catch(HttpRequestException){}
                 await Task.Delay(800,ct);
@@ -154,13 +200,31 @@ public partial class Shell
     }
 
     async Task StartSelected(){
-        if(stoppingEngine || connecting || installing || jobs.Count!=0)return;
-        if(Profile.Program==""){
-            await DetectEngines(false);
-            await Connect();
-            if(selected==null)Page("Models");
+        if(stoppingEngine || connecting || installing || jobs.Count!=0 || running!=null){
+            desktop.Notice(this,jobs.Count!=0 || running!=null?"A task is running. Wait for it to finish before starting AI.":"Engine setup or connection is in progress. Please wait for it to finish.","Start AI");
             return;
         }
+        if(!Owned && (Profile.Program=="" || !File.Exists(Profile.Program) || (Profile.Config!="" && !File.Exists(Profile.Config)) ||
+            (Profile.InstallFolder!="" && ProgramFor(Basalt.Engine) is {} updated && !SameLocation(updated,Profile.Program)))){
+            await DetectEngines(false);
+            if(closing)return;
+            if(runningEngines.TryGetValue(Basalt.Engine,out int port) && port==Profile.Port){
+                await Connect();
+                if(selected==null)desktop.Notice(this,connection,"Start AI");
+                return;
+            }
+            var name=Basalt.Engine;
+            if(ProgramFor(name)==null){
+                Page("Models");
+                if(!desktop.Confirm(this,$"No running {name} server or supported installation was found. Locate its installation folder now? If it isn’t installed, use Open GitHub under {name} releases in Models.","Locate "+name))return;
+                SaveLocation(name,-1);
+            }
+            if(ProgramFor(name) is {} program)await ChooseEngineFile(false,program,discover:true);
+            return;
+        }
+        await LaunchSelected();
+    }
+    async Task LaunchSelected(){
         await Connect(start:true);
         if(selected==null && !closing)desktop.Notice(this,connection,"Start AI");
     }

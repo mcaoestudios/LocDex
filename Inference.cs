@@ -29,6 +29,16 @@ public partial class Shell
         _=>$"Could not reach {Basalt.Engine} on {Basalt.Endpoint}. Open Models to set up or start AI."
     };
 
+    internal static string StartupError(Exception ex)=>ex switch{
+        InvalidDataException=>ex.Message,
+        UnauthorizedAccessException or System.ComponentModel.Win32Exception {NativeErrorCode:5}=>"Windows denied access. Check file permissions for the installation and server profile, then choose them again in Models.",
+        System.ComponentModel.Win32Exception e=>$"Windows could not launch {Basalt.Engine} (error {e.NativeErrorCode}). Check that the launcher runs on this PC and repair the installation.",
+        OperationCanceledException=>"Startup timed out or was cancelled. Check the backend’s loading progress and memory use, then use Connection check in Models.",
+        System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException=>"Unexpected server response. Check the selected backend, port and backend version in Models.",
+        System.Net.Http.HttpRequestException e=>$"Could not read {Basalt.Engine} status or models on port {new Uri(Basalt.Endpoint).Port} {e.StatusCode}. Check the server log and use Connection check in Models.",
+        _=>$"Startup failed ({ex.GetType().Name}). Verify the installation and server profile in Models → Configure."
+    };
+
     async Task Connect(string? load=null,bool start=false,bool recovery=false)
     {
         if(connecting || stoppingEngine || installing || running!=null)return;
@@ -59,15 +69,15 @@ public partial class Shell
                 selected=h.Name;
                 connection=$"{selected} · {h.Context:N0} context"+(h.Images?" · Vision":"");
             }
-            else connection=h.Loading?"Loading model · Refresh when ready":"Select a "+Basalt.Engine+" model";
+            else connection=h.Loading?"Loading model · Refresh when ready":models.Length==0?"Server connected but no models were advertised. Configure a model in "+Basalt.Engine+" and refresh.":"Server connected. Select a model from the model menu.";
         }
-        catch(Exception ex){runningEngines.Remove(Basalt.Engine);connection=Error(ex);models=[];}
+        catch(Exception ex){runningEngines.Remove(Basalt.Engine);connection=start?StartupError(ex):Error(ex);models=[];}
         finally{connecting=false;DisplayModel();}
     }
 
     void DisplayModel()
     {
-        string label=connecting?"Connecting…":queuedModel is {} q?"Next · "+q.model:selected??Basalt.Engine+" offline";
+        string label=connecting?"Connecting…":queuedModel is {} q?"Next · "+q.model:selected??(runningEngines.ContainsKey(Basalt.Engine)?"Select model":Basalt.Engine+" offline");
         RefreshEngineControls();
         ModelButton.Content=label+"  ⌄";
         ModelButton.ToolTip=ModelStatus;

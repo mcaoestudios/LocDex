@@ -884,6 +884,11 @@ public partial class Shell
             Dialog(()=>Setting("New project"),"Create project",w=>Click(Find(w,"Cancel")));
             Assert(s.Current==original,"Cancel preserves current chat");
             Click(Find(s.Root,"Settings (Ctrl+,)"));Section("Git");
+            Dialog(()=>Setting("Project repository"),"Git · "+s.NameOf(s.Current.Folder),w=>{
+                Click(Find(w,"Remotes"));Find(w,"Push");Find(w,"Pull");Find(w,"Fetch");
+                Click(Find(w,"GitHub"));Find(w,"Sign in via browser");Find(w,"New issue");Find(w,"Create PR");
+                Click(Find(w,"Changes"));Find(w,"Stage");Find(w,"Unstage");w.Close();
+            });
             Setting("Show branch");Assert(s.library.ShowBranch,"Git switch");
             Dialog(()=>Setting("Current project"),"Edit project",w=>Click(Find(w,"Close")));
             Click(s.FolderButton);Click(Find(s.Results,"Flow project"));

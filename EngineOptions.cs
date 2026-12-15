@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Win32;
+using System.Windows;
+using System.Windows.Controls;
 
 namespace LocDex;
 public partial class Shell
@@ -54,10 +56,28 @@ public partial class Shell
         });
         if(saved!="")Option("Forget launcher","Keep the installed engine and models on disk.","Forget",()=>{
             if(Owned || connecting || stoppingEngine)return;
-            Change(()=>{Profile.Program="";Profile.Config="";Profile.Fingerprint="";Profile.Restart=Profile.Auto=false;});
+            Change(()=>{Profile.Program=Profile.Config=Profile.Fingerprint=Profile.ServerPython=Profile.CudaBin="";Profile.Restart=Profile.Auto=false;});
         });
     }
-    async Task ChooseEngineFile(bool launcher,string? program=null,string? folder=null){
+    string? PickServerProfile(string name,string[] paths){
+        var dialog=new Window{Owner=this,Title="Choose a "+name+" profile",Width=Math.Min(620,SystemParameters.WorkArea.Width-32),
+            SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var panel=new StackPanel();
+        var list=new StackPanel();
+        panel.Children.Add(new TextBlock{Text="Select the server configuration to review before starting AI.",TextWrapping=TextWrapping.Wrap,Margin=new(0,0,0,10)});
+        panel.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=Math.Min(350,SystemParameters.WorkArea.Height/2)});
+        string? result=null;
+        foreach(string path in paths.Append("")){
+            var button=new Button{Content=new TextBlock{Text=path==""?"Browse for another profile…":path,TextWrapping=TextWrapping.Wrap},
+                HorizontalContentAlignment=HorizontalAlignment.Left,Height=double.NaN,Padding=new(12,9,12,9),Margin=new(0,3,0,3)};
+            button.Click+=(_,_)=>{result=path;dialog.Close();};
+            list.Children.Add(button);
+        }
+        StyleDialog(dialog,panel);
+        dialog.ShowDialog();
+        return result;
+    }
+    async Task ChooseEngineFile(bool launcher,string? program=null,string? folder=null,bool discover=false){
         if(installing || connecting || Owned || stoppingEngine || jobs.Count!=0){
             desktop.Notice(this,"Finish any active tasks and stop AI started by LocDex before changing the startup configuration.",LocationsPage);
             return;
@@ -65,8 +85,24 @@ public partial class Shell
         var p=Profile;
         string name=Basalt.Engine;
         bool directLaunch=program!=null && !NeedsProfile(name,program);
-        var path=directLaunch?program:desktop.PickFiles(this,new OpenFileDialog{Title="Choose "+name+" "+(launcher?"launcher":"JSON server profile"),
-            InitialDirectory=launcher?"":folder??p.ModelFolders.FirstOrDefault(Directory.Exists)??"",
+        string? match=null;
+        if(discover && program!=null && !directLaunch){
+            installing=true;RefreshEngineControls();
+            try{
+                var results=await Task.Run(()=>EngineSetup.Profiles(name,program,p.InstallFolder));
+                if(closing || !ReferenceEquals(p,Profile))return;
+                if(results.Length==1)match=results[0];
+                else if(results.Length>1){
+                    match=PickServerProfile(name,results);
+                    if(match==null)return;
+                    if(match=="")match=null;
+                }
+                else desktop.Notice(this,$"Found {name}, but no compatible JSON profile in its installation, run, config or profiles folders. Choose the server JSON created by {name}. If you don’t have one, configure a model in {name} first.","Server profile needed");
+            }finally{installing=false;RefreshEngineControls();}
+            if(closing || !ReferenceEquals(p,Profile))return;
+        }
+        var path=directLaunch?program:match??desktop.PickFiles(this,new OpenFileDialog{Title="Choose "+name+" "+(launcher?"launcher":"JSON server profile"),
+            InitialDirectory=launcher?"":folder??EngineSetup.Root(program!),
             Filter=launcher?"Windows application|*.exe":name+" server profile|*.json"}).FirstOrDefault();
         if(path==null)return;
         try{
@@ -76,26 +112,30 @@ public partial class Shell
             if(launcher)next.InstallFolder="";
             next.Program=launcher?path:program!;
             next.Config=launcher || directLaunch?"":path;
+            if(discover && next.InstallFolder=="" && NeedsProfile(name,next.Program))next.InstallFolder=EngineSetup.Root(next.Program);
+            EngineSetup.Runtime(name,next);
             if(next.Program!=p.Program || next.Config!=p.Config)next.Restart=false;
             next.Auto=true;
             if(!File.Exists(next.Program))throw new IOException("Choose an installed "+name+" launcher.");
+            byte[]? profileBytes=null;
             if(next.Config!=""){
                 if(!IsServerProfile(path))throw new InvalidDataException(ProfileRequired);
-                using var cfg=JsonDocument.Parse(await File.ReadAllBytesAsync(path));
-                if(cfg.RootElement.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("Choose a JSON server profile containing a configuration object.");
-                if(name=="Basalt" && cfg.RootElement.TryGetProperty("server",out var server)){
-                    if(server.TryGetProperty("host",out var host) && host.GetString() is not ("127.0.0.1" or "localhost"))throw new IOException("Choose a loopback-only server configuration.");
-                    if(server.TryGetProperty("port",out var port))next.Port=port.GetInt32();
-                }
+                if(new FileInfo(path).Length>8*1024*1024)throw new InvalidDataException("Choose a server JSON smaller than 8 MiB.");
+                profileBytes=await File.ReadAllBytesAsync(path);
+                using var cfg=JsonDocument.Parse(profileBytes);
+                next.Port=EngineSetup.ProfilePort(name,cfg.RootElement,next.Port);
             }
             if(next.Port is <1024 or >65535)throw new IOException("Choose a local port between 1024 and 65535.");
-            if(!desktop.Confirm(this,$"Start {name} now and whenever LocDex opens?\n\n{next.Program}\n{next.Config}\n\nAn existing server keeps its current model until restarted.\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
-            next.Fingerprint=await Task.Run(()=>Signature(next));
+            var runtime=next.ServerPython==""?"":"\n"+next.ServerPython+"\n"+Path.Combine(EngineSetup.Root(next.Program),"serve","server.py")+(next.CudaBin==""?"":"\nCUDA · "+next.CudaBin);
+            next.Fingerprint=Signature(next,profileBytes);
+            if(!desktop.Confirm(this,$"Start {name} now and whenever LocDex opens?\n\n{next.Program}{runtime}\n{next.Config}\nLocal port · {next.Port}\n\nAn existing server keeps its current model until restarted.\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
             if(connecting || Owned || jobs.Count!=0 || name!=Basalt.Engine || !ReferenceEquals(p,Profile))return;
             if(name=="Basalt")library.Engines.Basalt=next;else library.Engines.Strata=next;
             library.Engines.Configured=true;
             if(!Save()){if(name=="Basalt")library.Engines.Basalt=p;else library.Engines.Strata=p;return;}
-            ConfigureEngine();await StartSelected();
-        }catch(Exception ex){desktop.Notice(this,ex.Message,"Engine setup");}
+            ConfigureEngine();await LaunchSelected();
+        }catch(Exception ex){
+            desktop.Notice(this,ex is JsonException or FormatException or InvalidOperationException?"Invalid server JSON. Use Configure in Models to choose the profile generated by "+name+".":ex.Message,"Engine setup");
+        }
     }
 }

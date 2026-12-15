@@ -40,6 +40,7 @@ internal sealed record PcSetup(string Cpu,string[] Gpus,string? Sensors)
                 output.WriteLine(path);
                 output.WriteLine(pc.Cpu);
                 foreach(string name in pc.Gpus)output.WriteLine(name);
+                output.WriteLine(GitClient.Find()!=null?"Git detected.":"Git not found. Get Git for Windows in Settings > Git.");
                 output.WriteLine(MonitorReader.CheckSensors(pc).GetAwaiter().GetResult());
                 output.WriteLine("The monitor checks again when opened. Unavailable readings appear as —.");
             }

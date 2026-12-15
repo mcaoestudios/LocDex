@@ -50,7 +50,7 @@ public partial class Shell
         if(installation){
             if(p.Program!="" && !SameLocation(p.Program,EngineSetup.Resolve(name,folder)??"")){
                 if(!desktop.Confirm(this,"This clears the old launcher approval. Configure the new installation before starting it. Any running server will keep running.","Change "+name+" installation"))return;
-                next.Program=next.Config=next.Fingerprint="";
+                next.Program=next.Config=next.Fingerprint=next.ServerPython=next.CudaBin="";
                 next.Restart=next.Auto=false;
             }
             next.InstallFolder=folder;

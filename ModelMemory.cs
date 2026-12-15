@@ -25,6 +25,12 @@ internal static partial class Basalt
         }catch(Exception ex) when(!ct.IsCancellationRequested && ex is not OutOfMemoryException){return "";}
     }
 
+    internal static Task<string> GitDraft(string model,string changes,bool pull,CancellationToken ct)=>
+        MemoryRequest(model,pull?
+            "Draft a pull request. First line is a concise title. Follow with a blank line and a short body explaining the changes and what to verify. Never invent test results. Omit secrets.":
+            "Draft one short imperative Git commit subject using the staged changes. Plain text only. Omit secrets, quotation marks and prefixes.",
+            changes,384,ct);
+
     internal static async Task<string[]> Related(string model,string query,CancellationToken ct)
     {
         if(query.Length is <4 or >1600)return [];

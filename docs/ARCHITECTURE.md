@@ -73,9 +73,11 @@ Ports are configurable. Keep the HTTP server bound to loopback. Strata Desktop n
 
 1. In **Settings → Models**, select the backend and port. LocDex probes local server health and checks standard install folders, Windows uninstall entries and PATH. Detection does not approve an executable.
 2. If detection misses a portable copy, open **Installation & model folders**. Choose the installation folder or return to automatic detection. Configure up to four local folder shortcuts **per backend**.
-3. To manage startup, choose a compatible JSON server profile or a trusted standalone launcher that starts without arguments. The model-folder shortcuts open profile selection or Explorer. Strata Desktop manages its own library.
-4. Approve only launchers and profiles you trust. Future executable versions at an approved path can run automatically. Moving to another launcher clears the previous approval. A changed JSON profile needs renewed approval.
-5. Use **Start AI** or connect to the running service. **Connection check** reads health, model count, loaded model, context size and reported capabilities. Missing metadata means the capability may be unknown.
+3. **Start AI** checks the saved location first. Detection also recognises backend home and data directory variables, standard Windows installation locations, fixed-drive AI folders, current and numbered releases. When a Basalt installation includes `serve/server.py`, LocDex looks for the installation’s Python runtime and optional CUDA libraries. Changes to the library search path apply only to the child process.
+4. LocDex checks for compatible JSON profiles at the installation root and in `run`, `config` and `profiles`. With one match it shows the startup details for approval. With several it asks which to review. If none are found, choose a server profile created by your backend. A busy port, missing dependency or early exit prompts a suggested fix. Unknown startup errors may require checking the backend log.
+5. To manage startup, choose a compatible JSON server profile or a trusted standalone launcher that starts without arguments. The model-folder shortcuts open profile selection or Explorer. Strata Desktop manages its own library.
+6. Approve only launchers and profiles you trust. Future executable versions at an approved path can run automatically. Moving to another launcher clears the previous approval. A changed JSON profile needs renewed approval.
+7. Use **Start AI** or connect to the running service. **Connection check** reads health, model count, loaded model, context size and reported capabilities. Missing metadata means the capability may be unknown.
 
 ### Why a folder can contain models that never appear in the menu
 

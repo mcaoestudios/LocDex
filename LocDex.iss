@@ -67,7 +67,7 @@ var
   CodexPath, ClaudePath: TNewEdit;
   ImportCodex, ImportClaude: TNewCheckBox;
   ExportsPage: TInputFileWizardPage;
-  RestartReason, SensorReport, SandboxReport: String;
+  RestartReason, SensorReport, SandboxReport, GitReport: String;
 
 function CanLaunch(): Boolean;
 begin
@@ -262,7 +262,7 @@ function CompletionSummary(): String;
 var
   Later: String;
 begin
-  Result := 'Memory folder ready. ' + SensorReport + #13#10#13#10;
+  Result := 'Memory folder ready. ' + SensorReport + #13#10 + GitReport + #13#10#13#10;
   Later := '';
   if not ImportCodex.Checked then Later := 'Codex';
   if not ImportClaude.Checked then
@@ -307,7 +307,10 @@ begin
       RaiseException('Could not save first launch imports.');
   end;
   if LoadStringsFromFile(ExpandConstant('{app}\LocDex.pc.txt'), Lines) then
+  begin
     if GetArrayLength(Lines)>=4 then SensorReport := Lines[GetArrayLength(Lines)-2];
+    if GetArrayLength(Lines)>=5 then GitReport := Lines[GetArrayLength(Lines)-3];
+  end;
 #ifdef TestSetup
   if ExpandConstant('{param:TESTSANDBOX|}') <> '' then
     SandboxResult(StrToIntDef(ExpandConstant('{param:TESTSANDBOX|}'), 1));

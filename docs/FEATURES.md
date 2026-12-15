@@ -96,7 +96,18 @@ A model that supports tool calls can list and read files, write changes, run Pow
 
 Use specialists for a focused second pass. **Reviewer**, **Explorer**, **Planner**, **Tester** and **Troubleshooter** have read-only roles. **Coder** asks before each edit. **Test runner** asks before each sandbox command. Tests may change project files. Roles use the selected local model and report back to Summary.
 
-With Git installed, open **Settings → Git** to inspect repository status, branches, worktrees, recent history and staged change statistics. Create or switch branches, create a worktree or commit staged changes after review. The branch indicator can be hidden. Git hooks may run when you act on a repository.
+Setup checks for Git for Windows. Open **Settings → Git** to install Git if needed, clone a repository or sign in to GitHub.com through Git Credential Manager in your browser. LocDex uses the credential manager for the GitHub API and keeps the token out of your workspace. Sign-in can also be used by other Git clients on this PC.
+
+In a Code project, choose **Open Git**. Only open trusted repositories. Git hooks and filters can run code.
+
+| Tab | Actions |
+| --- | --- |
+| Changes | Initialise a repository, set a repository-specific commit identity, check status, inspect diffs, stage or unstage a file by relative path and review a staged commit. |
+| Branches | Inspect history and worktrees, switch or create branches and add a worktree. |
+| Remotes | Clone to a new folder, list or configure remotes, fetch, pull a clean branch by fast-forward or push the current commit to the same branch name. Use HTTPS or SSH for GitHub, GitLab, Bitbucket or a self-hosted server. Configure credentials or SSH keys through Git. |
+| GitHub | List the first page of open issues or pull requests, open a pull request from a pushed branch, create an issue, comment by number and close or reopen issues. GitHub.com account access and repository permissions are required. |
+
+**Draft commit with AI** uses staged changes. **Draft PR with AI** compares the current branch with a fetched target branch. Review sensitive diffs before sending an excerpt to the selected local model. The model fills editable fields. Committing and publishing are separate actions with confirmation. Remote actions use the network and can disclose history, author details or submitted text.
 
 ## Permissions
 

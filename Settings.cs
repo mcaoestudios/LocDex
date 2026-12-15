@@ -97,6 +97,7 @@ public partial class Shell
                 "Voice"=>"microphone audio dictation speech recognition samples preview Kokoro Whisper noise suppression conversation British American "+string.Join(" ",Kokoro.Voices.Values),
                 "Models"=>"connection check diagnostics capabilities crash restart installation folders locations model paths directories strata start stop force setup engine backend port local AI ESP configuration Basalt service tools timeout tasks work preferences",
                 "Personalization"=>"custom instructions prompt",
+                "Git"=>"github gitlab bitbucket remotes account clone push pull fetch stage commit branch worktree issues pull requests",
                 "Projects"=>"folder pin hidden restore workspace",
                 "Imports & migration"=>"automatic sync synchronisation synchronization refresh interval background import migrate export history Codex Claude Code ChatGPT ZIP JSON transcripts folders hybrid permissions live full migration",
                 "Memory"=>"semantic search summarise context compaction project notes automatic learning recall forget shared transcripts exports",
@@ -265,12 +266,18 @@ public partial class Shell
                 Option("New project","Choose source folders on this computer.","Create…",()=>ChatAction(()=>ProjectDialog()));
                 break;
             case "Git":
+                Option("Git for Windows",GitClient.Find()==null?"Git was not detected. Include Git Credential Manager during installation.":"Git detected. Browser sign-in uses Git Credential Manager.","Get Git",()=>{
+                    try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://git-scm.com/downloads/win"){UseShellExecute=true});}
+                    catch(Exception ex){desktop.Notice(this,ex.Message,"Git for Windows");}
+                });
+                Option("GitHub account","Sign in with your browser or check the active Git Credential Manager account.","Account",()=>GitPanel("GitHub"));
+                Option("Clone repository","Clone an HTTPS or SSH repository into a new folder and open it as a project.","Clone…",()=>GitPanel("Remotes"));
                 ToggleOption("Show branch","Display the current Git branch in Code mode for standard repositories.",library.ShowBranch,()=>library.ShowBranch=!library.ShowBranch);
                 if(Current.General) { Option("Chat mode","Switch to Code to see the current project."); break; }
                 Option("Current project", Primary(Current.Folder),"Edit…",()=>ChatAction(()=>ProjectDialog(Current.Folder)));
                 Option("Repository", "Checked for a .git folder or file at the project root.",
                     Path.Exists(Path.Combine(Primary(Current.Folder),".git")) ? "Detected" : "Not detected");
-                Option("Branches and worktrees","Inspect history, manage local branches and worktrees or commit staged changes.","Open Git",GitPanel);
+                Option("Project repository","Stage files, commit, manage branches, sync remotes and work with GitHub issues and pull requests.","Open Git",()=>GitPanel());
                 break;
             case "Notifications":
                 ToggleOption("Task notifications","Notify when a background task finishes, fails or times out.",library.TaskNotifications,()=>library.TaskNotifications=!library.TaskNotifications);
@@ -330,7 +337,7 @@ public partial class Shell
                 Option("Browser","Private WebView2 research browser.",library.AllowResearchRequests?"On":"Off");
                 break;
             case "About LocDex":
-                Option("LocDex","Local AI desktop workspace","0.22.0");
+                Option("LocDex","Local AI desktop workspace","0.23.0");
                 UpdateOptions();
                 Option("Hardware detected at setup",PcSetup.Description(),"This PC");
                 Option("Windows desktop runtime",System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);

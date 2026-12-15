@@ -41,6 +41,42 @@ public partial class Shell
             socket.Start();
             int port=((IPEndPoint)socket.LocalEndpoint).Port;
             socket.Stop();
+            var testBase=Directory.CreateDirectory(Path.Combine(home,name)).FullName;
+            var version=Directory.CreateDirectory(Path.Combine(testBase,name+"-1.10.0")).FullName;
+            Directory.CreateDirectory(Path.Combine(testBase,name+"-1.9.0"));
+            var run=Directory.CreateDirectory(Path.Combine(version,"run")).FullName;
+            var bin=Directory.CreateDirectory(Path.Combine(version,"bin")).FullName;
+            Directory.CreateDirectory(Path.Combine(version,"serve"));
+            var py=Directory.CreateDirectory(Path.Combine(version,"python")).FullName;
+            File.WriteAllText(Path.Combine(py,"python.exe"),"test");
+            File.WriteAllText(Path.Combine(bin,"basalt.exe"),"test");
+            File.WriteAllText(Path.Combine(version,"serve","server.py"),"test");
+            var profilePath=Path.Combine(run,"server.json");
+            File.WriteAllText(profilePath,name=="Basalt"?"""{"server":{"host":"127.0.0.1"},"models":[{}]}""":"""{"exe":"test","args":[]}""");
+            File.WriteAllText(Path.Combine(run,"unrelated.json"),"{}");
+            var discovered=EngineSetup.Resolve(name,testBase)??throw new IOException("Versioned layout");
+            var test=new EngineProfile{Program=discovered,Config=EngineSetup.Profiles(name,discovered,testBase).Single()};
+            EngineSetup.Runtime(name,test);
+            var command=EngineCommand(name,test);
+            if(command.WorkingDirectory!=version || !command.ArgumentList.Contains(profilePath) || command.FileName!=Path.Combine(py,"python.exe") ||
+                name=="Basalt" && !command.ArgumentList.Contains("--engine-bin"))throw new IOException("Runtime arguments");
+            Console.WriteLine("PASS "+name+" versioned installation, runtime and run profile");
+            // Run the actual first-use path with a private server and no pre-approved launcher.
+            File.Copy(python,Path.Combine(py,"python.exe"),true);
+            var venv=name=="Basalt"?Path.Combine(root,".venv","pyvenv.cfg"):Path.Combine(root,"pyvenv.cfg");
+            File.Copy(venv,Path.Combine(version,"pyvenv.cfg"));
+            File.WriteAllText(Path.Combine(version,"serve","server.py"),
+                "import sys,json\nif '--engine-bin' in sys.argv:\n sys.argv.extend(['--mock-engine','--port',str(json.load(open(sys.argv[sys.argv.index('--config')+1]))['server']['port'])])\n"+
+                File.ReadAllText(Path.Combine(root,"serve","server.py")));
+            File.WriteAllText(profilePath,name=="Basalt"?"{\"server\":{\"port\":"+port+"},\"models\":[{}]}":"{\"exe\":\"fixture\",\"args\":[],\"port\":"+port+"}");
+            var blank=new EngineProfile{InstallFolder=testBase,Port=port};
+            library.Engines.Selected=name;
+            if(name=="Basalt")library.Engines.Basalt=blank;else library.Engines.Strata=blank;
+            ConfigureEngine();
+            await StartSelected();
+            if(!Owned || Profile.Config!=profilePath || selected!="Fixture" || !await StopSelected(false))
+                throw new IOException("First start failed "+connection);
+            Console.WriteLine("PASS "+name+" first Start AI through discovery, approval, launch and model selection");
             var profile=new EngineProfile{Program=python,Config="engine.mock",Port=port};
             library.Engines.Selected=name;
             profile.Config=Path.Combine(home,"engine.mock");
@@ -49,6 +85,19 @@ public partial class Shell
             profile.Auto=true;
             if(name=="Strata")library.Engines.Strata=profile;else library.Engines.Basalt=profile;
             ConfigureEngine();
+            using(var occupied=new TcpListener(IPAddress.Loopback,port)){
+                occupied.Start();
+                var reject=occupied.AcceptTcpClientAsync();
+                var pending=StartSelected();
+                (await reject).Dispose();
+                occupied.Stop();
+                await pending;
+                if(Owned || !connection.Contains("in use"))throw new IOException("Busy port not explained "+connection);
+            }
+            using(var failure=new StreamReader(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("private data ModuleNotFoundError")))){
+                if(!(await ReadStartupFailure(failure)).StartsWith("A runtime dependency"))throw new IOException("Failure handling");
+            }
+            Console.WriteLine("PASS busy port protection and startup diagnostics");
             await InitialEngine();
             if(!Owned || selected==null || !await StopSelected(false) || Owned)throw new IOException(name+" ordinary stop failed "+connection);
             Console.WriteLine("PASS "+name+" auto-start and normal stop");
