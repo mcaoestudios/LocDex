@@ -4,13 +4,15 @@
 
 # LocDex
 
-**A lightweight Windows app for local AI, coding, voice and Computer Use.** Bring your ChatGPT, Codex and Claude conversations with you. Ask your local model to review a project, research a question or operate a Windows app with your permission.
+**Bring your ChatGPT, Codex and Claude history to models running on Basalt or Strata.**
+
+LocDex is a lightweight Windows app for local AI, coding, voice and Computer Use. Pick up an entire conversation or select the few messages that explain a decision. Your original chat stays available for reference.
 
 **175 MiB download** · **133 MiB RAM in our idle window test** · **8 local voices** · **No ChatGPT or Claude subscription required**
 
 Read old chats, organise projects and dictate a draft before you load a language model. LocDex runs natively on Windows. Your model runs separately through [Basalt](https://github.com/jesdga95/basalt) or [Strata](https://github.com/Niko1221/Strata) and needs additional RAM or VRAM. [See how we measured memory and CPU use](docs/ARCHITECTURE.md#idle-memory-and-cpu).
 
-[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Screenshots](docs/SCREENSHOTS.md) · [Computer Use](docs/COMPUTER-USE.md) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
+[Download for Windows x64](https://github.com/mcaoestudios/LocDex/releases/latest) · [Bring your history](docs/FEATURES.md#bring-your-history) · [Screenshots](docs/SCREENSHOTS.md) · [Computer Use](docs/COMPUTER-USE.md) · [Explore the features](docs/FEATURES.md) · [How it works](docs/ARCHITECTURE.md) · [Report an issue](https://github.com/mcaoestudios/LocDex/issues)
 
 ![LocDex Code with the Trail Atlas project, a coding conversation and a Summary panel showing progress, a reviewer and two output files](docs/screenshots/code.png)
 
@@ -18,9 +20,20 @@ Read old chats, organise projects and dictate a draft before you load a language
 
 ## Why we built LocDex
 
-Switching to a local model is easier than moving months of work. The conversation that explains *why* a project works a certain way may be in one app, the code in another folder and the next steps buried in an old reply. We built LocDex so you can bring those pieces back together and choose what the model gets to see.
+Switching models shouldn't mean explaining months of work all over again. The conversation that explains *why* a project works a certain way may be in one app, the code in another folder and the next steps buried in an old reply.
 
-**Imagine picking up a 1,350-message Codex project.** You remember that the design changed somewhere around message 250. Open the history, drag across message numbers 250–380 and choose **Continue in Code**. Confirm the working folder, then ask your local model to compare that decision with the current code. You can keep the entire transcript for reference and give the model just the part you need.
+### Continue an old conversation with your local model
+
+- **ChatGPT and Claude** — Import a ZIP or JSON export, find a conversation and continue it in LocDex Chat.
+- **Codex and Claude Code** — Connect your local history folders, sync new messages and continue in Chat or Code. In Code, choose the working folder and decide which project files the model can read.
+
+**Imagine a 1,350-message project.** You remember changing the design around message 250. Choose **Continue in Code**, drag across messages 250–380 and confirm the project folder. Now ask your local model a question that depends on both the old conversation and today's code.
+
+> We agreed that interrupted map downloads should resume. Check the current code against that decision. Which cases are still missing tests?
+
+![LocDex selecting four messages from a Codex conversation to continue in Code](docs/screenshots/history.png)
+
+*In this short example, only messages 3–6 go into the new chat. You can return to the original and start another conversation from a different range.* [Compare migration options →](docs/FEATURES.md#choose-what-to-copy)
 
 ## Computer Use on Windows
 
