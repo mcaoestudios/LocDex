@@ -62,6 +62,8 @@ Back up saved chats, attachments, history, settings and project memory from Sett
 
 ## Installing and updating
 
+LocDex checks GitHub at startup and hourly while open. When a newer public release is available, use the card to read the release notes, set a one-hour reminder or download the installer. LocDex verifies the download size, SHA-256, product and version. You choose when to run setup. Earlier versions with checks disabled need a manual update to v0.25.1 or later.
+
 Save your work and close LocDex first. The installer is unsigned and includes the .NET desktop runtime plus Whisper and Kokoro speech assets. Compare the downloaded .exe SHA-256 digest with the supplied .sha256 checksum file before running setup, and see the repository README for verification instructions. Neither the developer's local monitor nor an external project index is needed.
 
 ## What has been tested

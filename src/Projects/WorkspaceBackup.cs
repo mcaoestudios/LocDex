@@ -98,7 +98,7 @@ internal static class WorkspaceBackup
         }
         data.HistorySync.Startup=data.HistorySync.OnChat=data.HistorySync.OnLibrary=false;
         data.HistorySync.Minutes=0;
-        data.CheckUpdates=data.CheckGitHub=data.AllowAutomationRequests=data.AllowResearchRequests=false;
+        data.CheckUpdates=data.AllowAutomationRequests=data.AllowResearchRequests=false;
         foreach(var chat in data.Chats)chat.AllowWebForChat=false;
         File.WriteAllText(AppPaths.Child(target,"workspace.json"),JsonSerializer.Serialize(data));
     }

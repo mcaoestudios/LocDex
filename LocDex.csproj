@@ -6,7 +6,7 @@
     <ApplicationIcon>Assets\LocDex.ico</ApplicationIcon>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.25.0</Version>
+    <Version>0.25.1</Version>
     <Product>LocDex</Product>
     <Company>LocDex</Company>
     <Description>Local AI desktop workspace</Description>

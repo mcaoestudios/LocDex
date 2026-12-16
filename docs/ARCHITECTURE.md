@@ -126,7 +126,7 @@ dotnet bin/public/LocDex.dll --measure
 | Code tools | Windows PowerShell with an optional standalone Codex sandbox runtime using Windows MXC. The installer offers a separate download. This does not require a GPT subscription. Full access runs with your Windows account's privileges. |
 | Research | Microsoft Edge WebView2 with a private research profile. Requested queries, URLs and loaded resources can reach external services. |
 | Desktop control | Windows accessibility APIs, targeted window messages, keyboard input and Windows Graphics Capture. See [scope and limitations](COMPUTER-USE.md). |
-| Updates | Optional GitHub release checks. Downloads require approval. LocDex checks the published SHA-256 digest and installer version before offering to open the download folder. It does not run the installer automatically. |
+| Updates | The main window checks the latest public GitHub release at startup and hourly while open, independently of the inference backend. Downloads require approval. LocDex checks the published size, SHA-256 digest, product and version before offering to open the download folder. You run setup when ready. |
 
 ## Source map
 

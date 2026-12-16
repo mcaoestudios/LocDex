@@ -70,7 +70,20 @@ internal static class CommandRunner
                 if($null -ne $LASTEXITCODE){exit $LASTEXITCODE}
             }
             'list_files' {
-                Get-ChildItem -LiteralPath $job.path | Select-Object -First 200 -ExpandProperty Name
+                # Look ahead one entry. Never let the generic output cap cut a filename in half.
+                $entries=@(Get-ChildItem -LiteralPath $job.path | Select-Object -Skip $job.offset -First 751 -ExpandProperty Name)
+                $page=[Text.StringBuilder]::new()
+                $count=0
+                foreach($name in $entries){
+                    if($count -ge 750 -or $page.Length+$name.Length+2 -gt 65000){break}
+                    [void]$page.AppendLine($name)
+                    $count++
+                }
+                if($count -lt $entries.Count){
+                    $next=[long]$job.offset+$count
+                    [void]$page.AppendLine("[More entries. Call list_files with the same directory and offset=$next.]")
+                }
+                [Console]::Write($page.ToString())
             }
             'read_file' {
                 $file=[IO.File]::OpenRead($job.path)
@@ -117,7 +130,7 @@ internal static class CommandRunner
         }
         """;
 
-    internal static async Task<Result> Execute(string cwd,bool unrestricted,string kind,string path,string value,bool replace,CancellationToken ct,string? expected=null)
+    internal static async Task<Result> Execute(string cwd,bool unrestricted,string kind,string path,string value,bool replace,CancellationToken ct,string? expected=null,int offset=0)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
@@ -135,6 +148,6 @@ internal static class CommandRunner
                 info.ArgumentList.Add(arg);
         }
         foreach(var arg in new[]{"-NoLogo","-NoProfile","-NonInteractive","-Command",Dispatch})info.ArgumentList.Add(arg);
-        return await Run(info,JsonSerializer.Serialize(new {kind,path,value,replace,expected}),token);
+        return await Run(info,JsonSerializer.Serialize(new {kind,path,value,replace,expected,offset}),token);
     }
 }

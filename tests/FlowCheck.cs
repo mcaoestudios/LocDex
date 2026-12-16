@@ -210,8 +210,9 @@ public partial class Shell
             if(askTabs)tabChoices++;
             return researchDecision??new(yes?ResearchScope.Reply:ResearchScope.Deny);
         }
-        public override bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,bool computerTask=false)
-        {approvals++;remember?.Invoke(yes);return yes;}
+        internal bool includeSensitive;
+        public override bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,Action<bool>? computerScope=null)
+        {approvals++;remember?.Invoke(yes);if(yes)computerScope?.Invoke(includeSensitive);return yes;}
         internal string? explorerFolder;
         public override void OpenExplorer(Window owner,string folder)=>explorerFolder=folder;
         internal string? terminalFolder;
@@ -622,10 +623,17 @@ public partial class Shell
             Assert(display,"Show longer research in tabs");
             Dialog(()=>display=s.AskResearchView(),"Longer research",w=>Click(Find(w,"Background")));
             Assert(!display,"Keep longer research in background");
-            bool desktopAllowed=false;
-            Dialog(()=>desktopAllowed=new DesktopActions().Approve(s,"Desktop fixture",computerTask:true),
-                "Allow computer use for this task?",w=>Click(Find(w,"Allow for this task")));
-            Assert(desktopAllowed,"Desktop grant scoped to task");
+            foreach(bool include in new[]{false,true}){
+                bool desktopAllowed=false,sensitiveAllowed=!include;
+                Dialog(()=>desktopAllowed=new DesktopActions().Approve(s,"Desktop fixture",computerScope:b=>sensitiveAllowed=b),
+                    "Allow computer use for this task?",w=>{
+                        var sensitive=Nodes<CheckBox>(w).Single();
+                        if(sensitive.IsChecked!=false)throw new Exception("Sensitive actions must be opt-in");
+                        sensitive.IsChecked=include;
+                        Click(Find(w,"Allow for this task"));
+                    });
+                Assert(desktopAllowed && sensitiveAllowed==include,"One desktop grant, sensitive actions "+include);
+            }
             foreach(var option in new[]{"Deny","Allow once"})
             {
                 bool allowed=false;

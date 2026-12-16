@@ -18,7 +18,15 @@ Read old chats, organise projects and dictate a draft before you load a language
 
 *LocDex Code with Summary open. All screenshots use fictional projects, conversations and task results.*
 
-## New in [v0.25.0](https://github.com/mcaoestudios/LocDex/releases/tag/v0.25.0)
+## New in [v0.25.1](https://github.com/mcaoestudios/LocDex/releases/tag/v0.25.1)
+
+- **See new releases while you work.** LocDex checks GitHub when it starts and once an hour while open. Read the highlights in the lower-right corner, snooze the reminder or download the verified installer when ready. [How updates work](docs/FEATURES.md#updates)
+- **Inspect a window and act in one request.** Computer Use keeps button IDs across screenshots of the same window. One approval covers the task, with an option to include sensitive actions. [Computer Use](docs/COMPUTER-USE.md)
+- **Explore larger folders.** Models can list up to 750 entries per page. LocDex tells the model how to continue when more files remain.
+
+If you have an older version with GitHub checks turned off, install this release once from [Downloads](https://github.com/mcaoestudios/LocDex/releases/latest). Future releases will appear automatically.
+
+### Also in the 0.25 series
 
 - **Find your backend during setup.** Check the detected Basalt and Strata folders, browse to a portable copy or skip this step. LocDex checks again when it opens.
 - **Restart a shared server through LocDex.** When you see **Running externally**, click the red **Stop AI** button and confirm which idle server to stop. This clears its live cache and disconnects other clients. Click **Start AI** to run it through LocDex.
@@ -97,7 +105,7 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.25.0** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
+The **v0.25.1** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
 
 Setup checks the PC for optional voice and browser components. Open **Settings → Help → System status** to check again or get missing components from Microsoft. Whisper needs Windows 11, a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements) and the Visual C++ x64 runtime. Dictation can also use an installed Windows speech recogniser. Spoken replies use Kokoro and require Visual C++ x64. Web research needs Microsoft Edge WebView2.
 

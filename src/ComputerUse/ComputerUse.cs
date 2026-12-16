@@ -29,7 +29,13 @@ internal sealed class ComputerUse
     Snapshot? latest;
     byte[]? image;
     internal byte[]? TakeImage()=>Interlocked.Exchange(ref image,null);
-#if COMPUTER_TEST
+    internal void Reset(){
+        windows.Clear();
+        controls.Clear();
+        latest=null;
+        image=null;
+    }
+#if COMPUTER_TEST || FLOW_TEST
     internal static int TestProcess;
 #endif
 
@@ -56,8 +62,8 @@ internal sealed class ComputerUse
         if(op is "press_key" or "type_text" or "click" or "move" or "drag" or "scroll")
             return InputPlan(args,id,op,ct);
 
-        var target=controls[id];
-        if(!target.Actions.Contains(op))throw Invalid();
+        if(!controls.TryGetValue(id,out var target) || !ReferenceEquals(target.Owner,latest?.Owner) ||
+           !target.Actions.Contains(op))throw Invalid();
         var text=op=="set_value"?args.GetProperty("text").GetString()??throw Invalid():"";
         if(text.Length>2048 || text.Contains('\0'))throw Invalid();
         string description="Computer action: "+op+"\n"+Label(target.Owner)+
@@ -91,8 +97,12 @@ internal sealed class ComputerUse
 
     string Observe(Window w,bool pixels,CancellationToken ct)
     {
+        // A passive capture of the same window doesn't invalidate inspected controls.
+        // Input still consumes them and Prepare revalidates the exact target at dispatch.
+        bool keepControls=pixels && ReferenceEquals(latest?.Owner,w) && controls.Count>0;
+        if(!keepControls)controls.Clear();
         latest=null;
-        controls.Clear();
+        image=null;
         Validate(w);
         ct.ThrowIfCancellationRequested();
         var stamp=NativeInput.InputStamp();
@@ -106,7 +116,8 @@ internal sealed class ComputerUse
             var png=WindowCapture.Read(w.Handle,rect.Width,rect.Height,ct).GetAwaiter().GetResult();
             Validate(w);
             image=png;
-            result=JsonSerializer.Serialize(new {snapshot,focused,width=rect.Width,height=rect.Height});
+            result=JsonSerializer.Serialize(new {snapshot,focused,width=rect.Width,height=rect.Height,
+                controls=keepControls?"Use the control IDs from the last get_window_state for this window.":"Use get_window_state for control IDs."});
         }
         else result=Inspect(w,ct,snapshot,focused);
         latest=new(snapshot,w,rect,focus,focus?.Current.Name??"",pixels,stamp);
@@ -163,9 +174,7 @@ internal sealed class ComputerUse
 
     string ListWindows(CancellationToken ct)
     {
-        windows.Clear();
-        latest=null;
-        controls.Clear();
+        Reset();
         var rows=new List<object>();
         var handles=new List<nint>();
         EnumWindows((h,_)=>{if(IsWindowVisible(h))handles.Add(h);return handles.Count<200;},0);
@@ -174,7 +183,7 @@ internal sealed class ComputerUse
             if(rows.Count>=60)break;
             ct.ThrowIfCancellationRequested();
             GetWindowThreadProcessId(h,out int pid);
-#if COMPUTER_TEST
+#if COMPUTER_TEST || FLOW_TEST
             if(TestProcess!=0 && pid!=TestProcess)continue;
 #endif
             if(pid<=0 || pid==Environment.ProcessId)continue;

@@ -1,4 +1,4 @@
-#if COMPUTER_TEST
+#if COMPUTER_TEST || FLOW_TEST
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -10,11 +10,8 @@ namespace LocDex;
 
 internal static class ComputerCheck
 {
-    [STAThread]
-    public static int Main(string[] args)
+    internal static int Fixture(Application app)
     {
-        if(args.Contains("--fixture"))
-        {
             var box=new TextBox {Text="original"};
             AutomationProperties.SetName(box,"Fixture input");
             var password=new PasswordBox();
@@ -36,8 +33,13 @@ internal static class ComputerCheck
             var fixture=new Window {Title="LocDex UIA fixture",Width=320,Height=340,
                 Content=panel,ShowActivated=true};
             fixture.ContentRendered+=(_,_)=>Console.WriteLine("Fixture ready");
-            return new Application().Run(fixture);
-        }
+            return app.Run(fixture);
+    }
+#if COMPUTER_TEST
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        if(args.Contains("--fixture"))return Fixture(new Application());
         var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
         app.Startup+=async (_,_)=>{
             try {await Run(args.Contains("--live"));app.Shutdown(0);}
@@ -212,5 +214,6 @@ internal static class ComputerCheck
             if(!child.HasExited && (!child.CloseMainWindow() || !child.WaitForExit(3000)))child.Kill();
         }
     }
+#endif
 }
 #endif

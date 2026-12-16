@@ -44,8 +44,9 @@ internal class DesktopActions
         dialog.Loaded+=(_,_)=>deny.Focus();
         return ((Shell)owner).ShowApproval(dialog,ct)?new(scope,tabs.IsChecked==true):new(ResearchScope.Deny);
     }
-    public virtual bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,bool computerTask=false)
+    public virtual bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,Action<bool>? computerScope=null)
     {
+        bool computerTask=computerScope!=null;
         var dialog=new Window {Owner=owner,Title=computerTask?"Allow computer use for this task?":"Allow this project action?",Width=530,SizeToContent=SizeToContent.Height,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
         var body=new StackPanel();
@@ -56,6 +57,10 @@ internal class DesktopActions
         var allow=new Button {Content=computerTask?"Allow for this task":"Allow once",Background=System.Windows.Media.Brushes.DimGray,MinWidth=100,Margin=new(10,0,0,0)};
         var keep=new CheckBox {Content="Remember my choice for this exact action in this chat",
             Foreground=System.Windows.Media.Brushes.White,Margin=new(0,0,0,18),IsChecked=remember!=null && !computerTask};
+        if(computerTask){
+            keep.Content="Include sensitive actions such as Send, Publish or Delete";
+            body.Children.Add(keep);
+        }
         if(remember!=null && !computerTask)
         {
             body.Children.Add(keep);
@@ -70,7 +75,9 @@ internal class DesktopActions
         }
         void Finish(bool approved)
         {
-            if(keep.IsChecked==true && !ct.IsCancellationRequested)remember?.Invoke(approved);
+            if(computerTask){
+                if(approved && !ct.IsCancellationRequested)computerScope!(keep.IsChecked==true);
+            }else if(keep.IsChecked==true && !ct.IsCancellationRequested)remember?.Invoke(approved);
             dialog.DialogResult=approved;
         }
         deny.Click+=(_,_)=>Finish(false);

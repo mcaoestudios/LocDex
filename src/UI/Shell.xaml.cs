@@ -79,7 +79,6 @@ public record Library(List<string> Projects, List<Chat> Chats)
     public Guid MemoryStore {get;init;}=Guid.NewGuid();
     public EngineChoices Engines {get;set;}=new();
     public string ReleaseFolder {get;set;}="";
-    public bool CheckGitHub {get;set;}
     public bool CheckUpdates {get;set;}
     public bool SemanticRecall {get;set;}=true;
     public bool SmartCompaction {get;set;}=true;
@@ -111,6 +110,9 @@ public partial class Shell : Window
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/Scrollbars.xaml",UriKind.Relative)});
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
 #if FLOW_TEST
+        if(args.Contains("--desktop-fixture"))return ComputerCheck.Fixture(app);
+        if(args.Contains("--project-tools-check"))return CheckProjectTools(app);
+        if(args.Contains("--update-card-check"))return CheckUpdateCards(app);
         if(args.Contains("--splash-check"))return CheckStartupLogo(app);
         if(args.Contains("--esp-restart-check"))return EspRestartCheck(app);
         if(args.Contains("--config") && Environment.GetEnvironmentVariable("LOCDEX_ESP_FIXTURE")=="1")
@@ -147,6 +149,7 @@ public partial class Shell : Window
             window.ConfigureEngine();
             window.Loaded+=async(_,_)=>{
                 tray.Visible=true;
+                _=window.StartReleaseChecks();
                 if(workspaceDir==WorkspaceHome){
                     window.ApplySetupFolders(AppContext.BaseDirectory);
                     await window.ImportSetupSelections();

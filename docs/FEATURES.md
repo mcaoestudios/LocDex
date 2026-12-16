@@ -104,6 +104,8 @@ ChatGPT and Claude exports are snapshots. Select a newer export to see later mes
 
 A model that supports tool calls can list and read files, write changes, run PowerShell commands and request research. Inspect recorded output and file changes in the workspace. Supported edits offer **Undo edit** and **Reapply edit** after confirmation. LocDex checks the expected file contents first to avoid overwriting intervening changes.
 
+Directory listings return up to 750 entries at a time. When more entries remain, the model receives the next offset for the same folder. Long names can fill a page sooner. The page ends at a complete filename.
+
 Use specialists for a focused second pass. **Reviewer**, **Explorer**, **Planner**, **Tester** and **Troubleshooter** have read-only roles. **Coder** asks before each edit. **Test runner** asks before each sandbox command. Tests may change project files. Roles use the selected local model and report back to Summary.
 
 Setup checks for Git for Windows. Open **Settings → Git** to install Git if needed, clone a repository or sign in to GitHub.com through Git Credential Manager in your browser. LocDex uses the credential manager for the GitHub API and keeps the token out of your workspace. Sign-in can also be used by other Git clients on this PC.
@@ -170,11 +172,19 @@ For compatible Qwen4-35B-A3B profiles launched by LocDex, ESP starts off. If the
 
 LocDex stays on the Windows taskbar when minimised by default. To hide it from the taskbar, turn on **Settings → General → Minimise to tray** and use the LocDex icon by the clock to restore it. Tasks keep running either way. Use Tasks to visit or stop an individual job. Approval notifications draw attention to decisions that need you. Configure completion, failure and timeout notifications, save sounds and task timeouts. Waiting for approval counts toward the task timeout.
 
+## Updates
+
+Starting with v0.25.1, LocDex checks GitHub for a newer public release at startup and hourly while open. This works on every installation, even when the AI server is offline or an older workspace had checks turned off. GitHub receives a request for the latest release with the LocDex version. No workspace data is included. If the network is unavailable, LocDex tries again at the next check.
+
+A newer version appears in the lower-right corner without interrupting your chat. **Show release notes** expands the GitHub release details. **Remind me later** brings the card back after an hour while LocDex stays open. Dismissing hides that version until you restart or manually check again. In **Settings → Support & updates → Updates**, you can check immediately or choose an optional local installer folder.
+
+**Update** downloads the unsigned installer from GitHub and verifies its size, SHA-256, product and version. You can cancel or retry the download. When verification finishes, use **Open folder**, save your work and close LocDex before running setup. A local installer card opens the folder you selected. Check the source of any local installer yourself. Basalt and Strata updates remain separate.
+
 ## Backup and recovery
 
 Choose **Settings → Device storage → Back up workspace**. LocDex copies saved chats, settings, attachments, retained history and its memory into a new unencrypted folder. Keep the entire folder and its verification manifest private. Back up your actual projects, models and external applications separately.
 
-**Restore workspace** verifies the files and prepares a separate workspace for the next launch. Automatic engine startup, history sync, web access and update checks start disabled in the restored copy. Review permissions and reapprove trusted launchers. You can switch back to the original from Device storage. Verification detects changed files, but anyone who can replace the backup and manifest could change both.
+**Restore workspace** verifies the files and prepares a separate workspace for the next launch. Automatic engine startup, history sync, web tools and local installer folder checks start disabled in the restored copy. The app still checks GitHub for releases. Review permissions and reapprove trusted launchers. You can switch back to the original from Device storage. Verification detects changed files, but anyone who can replace the backup and manifest could change both.
 
 ## Keyboard shortcuts
 
