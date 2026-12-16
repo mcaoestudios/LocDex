@@ -76,6 +76,17 @@ public partial class Shell
                 throw new InvalidDataException("Setup choices not saved");
             var replacement=Directory.CreateDirectory(Path.Combine(user,"New installation")).FullName;
             File.WriteAllText(Path.Combine(replacement,"basalt.exe"),"fixture");
+            foreach(var invalid in new[]{Path.Combine(basalt,"..","New installation"),replacement+" --config test",replacement+":stream",exe}){
+                File.WriteAllLines(folders,[invalid,""]);
+                window.ApplySetupFolders(user);
+                if(File.Exists(folders) || window.ProgramFor("Basalt")!=exe || window.Owned)
+                    throw new InvalidDataException("Invalid installer path accepted");
+            }
+            using(var handle=File.OpenHandle(exe)){
+                try{AppPaths.OpenedPath(handle,python);throw new InvalidDataException("Mismatched launcher accepted");}
+                catch(IOException){}
+            }
+            Console.WriteLine("PASS mismatched file handle, traversal, arguments, streams and file instead of folder rejected");
             var approved=window.library.Engines.Basalt;
             approved.Program=exe;approved.Auto=true;approved.Fingerprint="approved";
             File.WriteAllLines(folders,[replacement,""]);

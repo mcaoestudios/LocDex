@@ -1,5 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace LocDex;
 
@@ -26,6 +28,27 @@ internal static class AppPaths
     internal static string Local=>local.Value;
     internal static string Home=>Child(Local,"LocDex");
     internal static string Windows=>Known(new("F38BF404-1D43-42F2-9305-67DE0B28FC23"));
+
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle,StringBuilder name,uint size,uint flags);
+
+    // Use the path reported by Windows for the open file. Reject redirection.
+    internal static string OpenedPath(SafeFileHandle handle,string expected)
+    {
+        var buffer=new StringBuilder(512);
+        var length=GetFinalPathNameByHandleW(handle,buffer,(uint)buffer.Capacity,0);
+        if(length>=buffer.Capacity && length<=32768){
+            buffer.EnsureCapacity((int)length);
+            length=GetFinalPathNameByHandleW(handle,buffer,(uint)buffer.Capacity,0);
+        }
+        if(length<=4 || length>=buffer.Capacity || !buffer.ToString().StartsWith(@"\\?\",StringComparison.Ordinal))
+            throw new IOException("Windows could not verify the selected file.");
+        var actual=buffer.ToString(4,(int)length-4);
+        if(!actual.Equals(Path.GetFullPath(expected),StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Choose the file at its actual location.");
+        return actual;
+    }
 
     internal static void NoLink(string path)
     {

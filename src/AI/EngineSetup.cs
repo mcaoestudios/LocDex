@@ -32,6 +32,21 @@ internal static class EngineSetup
         return Direct(name,folder)??Direct(name,Path.Combine(folder,"current"))??
             Versions(folder,name).Select(d=>Direct(name,d)).FirstOrDefault(p=>p!=null);
     }
+    // A setup file can suggest an installation, never supply a command or approve a launcher.
+    internal static string SetupFolder(string name,string choice){
+        const string invalid="Choose the actual local installation folder in Settings → Models.";
+        if(!PcSetup.Local(choice) || choice.AsSpan(2).Contains(':') ||
+           !Path.GetFullPath(choice).Equals(choice,StringComparison.OrdinalIgnoreCase))throw new IOException(invalid);
+        var folder=Path.TrimEndingDirectorySeparator(choice);
+        AppPaths.CheckParents(folder);
+        var program=Resolve(name,folder)??throw new IOException(invalid);
+        AppPaths.CheckParents(program);
+        using var handle=File.OpenHandle(program);
+        var actual=AppPaths.OpenedPath(handle,program);
+        var prefix=Path.EndsInDirectorySeparator(folder)?folder:folder+Path.DirectorySeparatorChar;
+        if(!actual.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))throw new IOException(invalid);
+        return actual[..folder.Length];
+    }
     internal static string? Python(string root)=>new[]{@".venv\Scripts\python.exe",@"python\python.exe"}
         .Select(part=>Path.Combine(root,part)).FirstOrDefault(File.Exists);
     internal static void Runtime(string name,EngineProfile p){

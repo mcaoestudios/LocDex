@@ -3,7 +3,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace LocDex;
@@ -52,9 +51,6 @@ internal sealed class TrustedGit(string path,FileStream file):IDisposable
         internal IntPtr cert;
     }
 
-    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
-    static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle,StringBuilder name,uint size,uint flags);
-
     static bool SignedByGit(string path,SafeFileHandle handle)
     {
         var action=new Guid("00AAC56B-CD44-11D0-8CC2-00C04FC295EE"); // WINTRUST_ACTION_GENERIC_VERIFY_V2
@@ -98,12 +94,8 @@ internal sealed class TrustedGit(string path,FileStream file):IDisposable
                 !Path.GetFileName(candidate).Equals("git.exe",StringComparison.OrdinalIgnoreCase) ||
                 !PcSetup.Local(candidate) || !File.Exists(candidate))return null;
             input=File.OpenRead(candidate);
-            var buffer=new StringBuilder(512);
-            var length=GetFinalPathNameByHandleW(input.SafeFileHandle,buffer,(uint)buffer.Capacity,0);
-            if(length<=4 || length>=buffer.Capacity || !buffer.ToString().StartsWith(@"\\?\",StringComparison.Ordinal))return null;
-            var actual=buffer.ToString(4,(int)length-4);
-            if(!actual.Equals(Path.GetFullPath(candidate),StringComparison.OrdinalIgnoreCase) ||
-                !SignedByGit(actual,input.SafeFileHandle))return null;
+            var actual=AppPaths.OpenedPath(input.SafeFileHandle,candidate);
+            if(!SignedByGit(actual,input.SafeFileHandle))return null;
             var verified=new TrustedGit(actual,input);
             input=null; // The caller holds the read lock until Git exits.
             return verified;

@@ -48,14 +48,15 @@ public partial class Shell
         if(remove && previous=="")return;
         string folder="";
         if(!remove){
-            var chosen=setupFolder;
-            if(chosen==null){
-                var pick=new OpenFolderDialog{Title=installation?"Locate "+name:"Choose "+name+" model folder "+(slot+1)};
-                if(Directory.Exists(previous))pick.InitialDirectory=previous;
-                chosen=desktop.PickFolders(this,pick).FirstOrDefault();
-            }
-            if(chosen==null)return;
             try{
+                string? chosen;
+                if(setupFolder!=null)chosen=EngineSetup.SetupFolder(name,setupFolder);
+                else{
+                    var pick=new OpenFolderDialog{Title=installation?"Locate "+name:"Choose "+name+" model folder "+(slot+1)};
+                    if(Directory.Exists(previous))pick.InitialDirectory=previous;
+                    chosen=desktop.PickFolders(this,pick).FirstOrDefault();
+                    if(chosen==null)return;
+                }
                 if(!PcSetup.Local(chosen) || !Directory.Exists(chosen))throw new IOException("Choose an existing folder on a local drive.");
                 folder=Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen));
                 if(SameLocation(folder,previous))return;
