@@ -149,7 +149,7 @@ public partial class Shell : Window
             window.ConfigureEngine();
             window.Loaded+=async(_,_)=>{
                 tray.Visible=true;
-                _=window.StartReleaseChecks();
+                _=window.CheckGitHubAtStartup();
                 if(workspaceDir==WorkspaceHome){
                     window.ApplySetupFolders(AppContext.BaseDirectory);
                     await window.ImportSetupSelections();

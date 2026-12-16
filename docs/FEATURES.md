@@ -174,9 +174,9 @@ LocDex stays on the Windows taskbar when minimised by default. To hide it from t
 
 ## Updates
 
-Starting with v0.25.1, LocDex checks GitHub for a newer public release at startup and hourly while open. This works on every installation, even when the AI server is offline or an older workspace had checks turned off. GitHub receives a request for the latest release with the LocDex version. No workspace data is included. If the network is unavailable, LocDex tries again at the next check.
+LocDex checks GitHub for a newer public release once each time you launch the app. This works even when the AI server is offline or an older workspace had checks turned off. GitHub receives a request for the latest release with the LocDex version. No workspace data is included. If you're offline at startup, use **Check GitHub** when you're back online or wait until the next launch.
 
-A newer version appears in the lower-right corner without interrupting your chat. **Show release notes** expands the GitHub release details. **Remind me later** brings the card back after an hour while LocDex stays open. Dismissing hides that version until you restart or manually check again. In **Settings → Support & updates → Updates**, you can check immediately or choose an optional local installer folder.
+A newer version appears in the lower-right corner without interrupting your chat. **Show release notes** expands the GitHub release details. **Remind me later** brings the same card back after an hour without contacting GitHub again. Dismissing hides that version until you restart or manually check again. In **Settings → Support & updates → Updates**, you can check immediately or choose an optional local installer folder.
 
 **Update** downloads the unsigned installer from GitHub and verifies its size, SHA-256, product and version. You can cancel or retry the download. When verification finishes, use **Open folder**, save your work and close LocDex before running setup. A local installer card opens the folder you selected. Check the source of any local installer yourself. Basalt and Strata updates remain separate.
 

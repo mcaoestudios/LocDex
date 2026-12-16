@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
-using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace LocDex;
@@ -59,14 +58,10 @@ public partial class Shell
     }
 
     // The release feed belongs to the app, independent of workspace and backend settings.
-    DispatcherTimer? releaseTimer;
-    Version? notifiedVersion;
-    Task StartReleaseChecks(HttpClient? client=null){
-        if(releaseTimer!=null || closing)return Task.CompletedTask;
-        releaseTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromHours(1)};
-        releaseTimer.Tick+=async (_,_)=>await CheckGitHub(true,client);
-        Closed+=(_,_)=>releaseTimer.Stop();
-        releaseTimer.Start();
+    bool startupCheckStarted;
+    Task CheckGitHubAtStartup(HttpClient? client=null){
+        if(startupCheckStarted || closing)return Task.CompletedTask;
+        startupCheckStarted=true;
         return CheckGitHub(true,client);
     }
 
@@ -93,16 +88,13 @@ public partial class Shell
                 if(!automatic)desktop.Notice(this,"You already have the latest release.","Updates");
                 return;
             }
-            // Respect a dismissal or a one-hour reminder. A newer release can still appear.
-            if(automatic && offer.Version==notifiedVersion)return;
-            notifiedVersion=offer.Version;
             ShowUpdate(offer);
         }catch(Exception){if(!automatic && IsLoaded && !closing)desktop.Notice(this,"Could not verify a GitHub update. No installer was started.","Updates");}
         finally{checkingRelease=false;}
     }
     void UpdateOptions(){
         SettingsHeading("Online updates");
-        Option("GitHub releases","LocDex checks GitHub at startup and hourly while open. No workspace data is sent. You choose when to download and install.","Check GitHub",()=>_=CheckGitHub(false));
+        Option("GitHub releases","LocDex checks GitHub once when it starts. No workspace data is sent. You choose when to download and install.","Check GitHub",()=>_=CheckGitHub(false));
         SettingsHeading("Local installer");
         Option("Local updates",library.ReleaseFolder==""?"Choose a local folder containing LocDex-Setup-x64.exe. Version checks never run the installer.":library.ReleaseFolder,"Choose folder…",()=>{
             var path=desktop.PickFolders(this,new OpenFolderDialog{Title="LocDex installer folder"}).FirstOrDefault();

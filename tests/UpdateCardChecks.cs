@@ -58,10 +58,9 @@ public partial class Shell
                     Check(offer.Tag==stamp && offer.Digest==digest,"Validate tag, size and complete SHA-256 before showing Update");
                     var feed=new ReleaseFeed(Metadata(stamp,digest,1024));
                     using var client=new HttpClient(feed);
-                    await shell.StartReleaseChecks(client);
-                    await shell.StartReleaseChecks(client);
-                    Check(feed.Requests==1 && shell.gitHubCard!=null && shell.releaseTimer is {IsEnabled:true} &&
-                        shell.releaseTimer.Interval==TimeSpan.FromHours(1),"Automatic startup and hourly checks even with an old disabled preference");
+                    await shell.CheckGitHubAtStartup(client);
+                    await shell.CheckGitHubAtStartup(client);
+                    Check(feed.Requests==1 && shell.gitHubCard!=null,"One startup check even after repeated loads with an old disabled preference");
                     var card=shell.gitHubCard!;
                     await shell.Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                     shell.UpdateLayout();
@@ -74,11 +73,11 @@ public partial class Shell
                     Check(Contains(card,"Fifth highlight"),"Show full release notes");
                     Press(Action(card,"Hide release notes"));
                     Press(Action(card,"Remind me later"));
-                    await shell.CheckGitHub(true,client);
-                    Check(shell.gitHubCard==card && card.Visibility==Visibility.Collapsed,"Automatic checks respect the reminder");
+                    await shell.CheckGitHubAtStartup(client);
+                    Check(feed.Requests==1 && shell.gitHubCard==card,"Repeated loads leave the snoozed update alone");
                     Check(card.Visibility==Visibility.Collapsed,"Snooze hides the card");
                     card.Remind();
-                    Check(card.Visibility==Visibility.Visible,"Reminder restores the card");
+                    Check(feed.Requests==1 && card.Visibility==Visibility.Visible,"Reminder restores the card without contacting GitHub");
                     shell.ShowUpdate(offer);
                     card=shell.gitHubCard!;
                     shell.ShowUpdate(new(offer.Version,Folder:dir.FullName));
@@ -106,17 +105,17 @@ public partial class Shell
                     Press(Action(card,"Dismiss update"));
                     Press(Action(shell.localCard!,"Dismiss update"));
                     Check(shell.updateStack.Children.Count==0,"Dismiss removes both cards");
-                    await shell.CheckGitHub(true,client);
-                    Check(shell.gitHubCard==null,"Dismissal lasts for this version during this session");
+                    await shell.CheckGitHubAtStartup(client);
+                    Check(feed.Requests==1 && shell.gitHubCard==null,"Dismissal lasts until a manual check or restart");
                     await shell.CheckGitHub(false,client);
-                    Check(shell.gitHubCard!=null,"Manual check can reopen a dismissed update");
+                    Check(feed.Requests==2 && shell.gitHubCard!=null,"Manual check can reopen a dismissed update");
                     shell.gitHubCard!.Dismiss();
                     var newer="v"+(RunningVersion.Major+1)+".2.4";
                     feed.Response=Metadata(newer,digest,2048);
-                    shell.releaseTimer!.Interval=TimeSpan.FromMilliseconds(30);
-                    for(int i=0;i<50 && shell.gitHubCard==null;i++)await Task.Delay(20);
-                    shell.releaseTimer.Stop();
-                    Check(shell.gitHubCard!=null && Contains(shell.gitHubCard,newer),"A newer release appears automatically during an open session");
+                    await shell.CheckGitHubAtStartup(client);
+                    Check(feed.Requests==2 && shell.gitHubCard==null,"Reloading the window does not check for another release");
+                    await shell.CheckGitHub(false,client);
+                    Check(feed.Requests==3 && shell.gitHubCard!=null && Contains(shell.gitHubCard,newer),"A manual check discovers a newer release during an open session");
                     shell.gitHubCard!.Dismiss();
                     if(Environment.GetCommandLineArgs().Contains("--preview-card")){
                         shell.Width=1050;
