@@ -11,6 +11,7 @@ namespace LocDex;
 internal sealed class MonitorSample
 {
     internal EspState? Esp;
+    internal bool? EngineOnline;
     internal readonly Dictionary<string,string> Values=[];
     internal readonly Dictionary<string,double> Bars=[];
 }
@@ -19,7 +20,7 @@ internal sealed class MonitorSample
 internal sealed partial class MonitorReader : IDisposable
 {
     readonly HttpClient http=new(new SocketsHttpHandler {AllowAutoRedirect=false,UseProxy=false,UseCookies=false})
-        {Timeout=TimeSpan.FromSeconds(1.5),MaxResponseContentBufferSize=4*1024*1024};
+        {Timeout=TimeSpan.FromSeconds(3),MaxResponseContentBufferSize=4*1024*1024};
     static string Backend=>Basalt.Endpoint.TrimEnd('/');
     const double GiB=1073741824;
     static readonly CultureInfo Format=CultureInfo.InvariantCulture;
@@ -34,9 +35,10 @@ internal sealed partial class MonitorReader : IDisposable
         if(Field(obj,name) is {ValueKind:JsonValueKind.Array} items)
             foreach(var item in items.EnumerateArray()) yield return item;
     }
-    async Task<JsonDocument?> Get(string address,CancellationToken ct)
+    async Task<JsonDocument?> Get(string address,CancellationToken ct,MonitorSample? healthSample=null)
     {
         try {return JsonDocument.Parse(await http.GetByteArrayAsync(address,ct));}
+        catch(HttpRequestException ex) when(healthSample!=null && Basalt.Refused(ex)){healthSample.EngineOnline=false;return null;}
         catch(Exception) when(!ct.IsCancellationRequested){return null;}
     }
 
@@ -44,7 +46,7 @@ internal sealed partial class MonitorReader : IDisposable
     {
         var sample=new MonitorSample();
         var values=sample.Values;
-        var healthTask=Get(Backend+"/health",ct);
+        var healthTask=Get(Backend+"/health",ct,sample);
         var metricsTask=Get(Backend+"/metrics",ct);
         var tempTask=Temperature(ct);
         await Task.WhenAll(healthTask,metricsTask,tempTask);
@@ -53,7 +55,8 @@ internal sealed partial class MonitorReader : IDisposable
         var h=health?.RootElement??default;
         var data=metrics?.RootElement??default;
         var engine=Field(data,"engine");
-        bool online=Text(h,"service")==Basalt.Service && Text(h,"status")=="ok";
+        bool online=Basalt.Online(h);
+        if(online)sample.EngineOnline=true;
         string? model=online?Text(h,"model"):null;
         if(!online || Text(engine,"model") is {} mid && mid!=model)data=default;
         var live=Field(data,"live");
@@ -63,7 +66,7 @@ internal sealed partial class MonitorReader : IDisposable
         values["model"]=model??"Local AI";
         values["state"]=!online?"Offline":Field(h,"loading").ValueKind==JsonValueKind.True?"Loading":
             !loaded?"Unloaded":state switch {"generating"=>"Generating","reading"=>"Reading prompt","idle" or "asleep"=>"Idle",_=>"Online"};
-        sample.Esp=Basalt.ParseEsp(h);
+        sample.Esp=Basalt.ParseEsp(h,data);
         values["queued"]=N(Number(live,"queued"));
         var latest=ArrayItems(data,"requests").FirstOrDefault();
         double? prompt=Number(live,"prompt_total")??Number(live,"prompt_tokens");

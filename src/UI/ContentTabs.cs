@@ -96,7 +96,7 @@ public partial class Shell
     void CloseContent(int index)
     {
         if(index<0 || index>=Pane.Items.Count) return;
-        if(Pane.Items[index]==researchPage){Active(Current.Turns)?.Stop();EndResearch();return;}
+        if(Pane.Items[index]==researchPage){FinishBrowsing();return;}
         Pane.Items[index].Browser?.Dispose();
         Pane.Items[index].Browser=null;
         bool pinned=Pane.Items[index].SidebarPin;

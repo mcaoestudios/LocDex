@@ -149,7 +149,7 @@ public partial class Shell
             _=>"Recommended. Keep history locally and read approved project information from its working folder."
         },policy.Mode,picker:b=>Popup(b,new[]{MigrationPolicy.Hybrid,MigrationPolicy.Live,MigrationPolicy.Full}
             .Select<string,(string,Action?)>(m=>(m,(Action?)(()=>Set(p=>p.Mode=m)))),"Applies on next import. Existing copies stay on this PC."));
-        foreach(var name in MigrationPolicy.Defaults.Keys){
+        void Rule(string name){
             string detail=name switch{
                 MigrationPolicy.Chats=>"Import visible conversation text. Existing local copies are kept.",
                 MigrationPolicy.Decisions or MigrationPolicy.Issues=>"Identify relevant passages from imported conversations. Original chat text stays intact.",
@@ -161,6 +161,25 @@ public partial class Shell
             var values=name==MigrationPolicy.Auto?new[]{"On","Off"}:new[]{"On","Ask","Off"};
             Option(name,detail,policy.Get(name),picker:b=>Popup(b,values.Select<string,(string,Action?)>(v=>(v,(Action?)(()=>Set(p=>p.Rules[name]=v)))),name));
         }
+        SettingsHeading("Conversations and decisions");
+        Rule(MigrationPolicy.Chats);
+        Rule(MigrationPolicy.Decisions);
+        Rule(MigrationPolicy.Issues);
+        SettingsHeading("Source files and Git");
+        Rule(MigrationPolicy.Code);
+        Rule(MigrationPolicy.Layout);
+        Rule(MigrationPolicy.Diff);
+        Rule(MigrationPolicy.Git);
+        Rule(MigrationPolicy.Status);
+        SettingsHeading("Recorded activity");
+        Rule(MigrationPolicy.Commands);
+        Rule(MigrationPolicy.Agents);
+        SettingsHeading("Project memory");
+        Rule(MigrationPolicy.Memory);
+        Rule(MigrationPolicy.Auto);
+        SettingsHeading("Write access");
+        Rule(MigrationPolicy.Write);
+        SettingsHeading("Connected project");
         if(!global)ProjectDataOptions(key,choices[key],policy);
         else Option("Project data","Select a project above to connect its folder, search its memory or clear saved information.");
     }

@@ -18,6 +18,14 @@ Read old chats, organise projects and dictate a draft before you load a language
 
 *LocDex Code with Summary open. All screenshots use fictional projects, conversations and task results.*
 
+## New in [v0.25.0](https://github.com/mcaoestudios/LocDex/releases/tag/v0.25.0)
+
+- **Find your backend during setup.** Check the detected Basalt and Strata folders, browse to a portable copy or skip this step. LocDex checks again when it opens.
+- **Restart a shared server through LocDex.** When you see **Running externally**, click the red **Stop AI** button and confirm which idle server to stop. This clears its live cache and disconnects other clients. Click **Start AI** to run it through LocDex.
+- **Control ESP from the monitor.** Supported live switches apply to the next reply. Compatible Qwen4 profiles can use an optional projection that may reduce refusals and change answer quality. LocDex asks before downloading it or restarting the backend. [ESP and server controls](docs/FEATURES.md#monitor-and-background-work)
+- **Keep researching in one chat.** Allow web access for one request, a reply or the chat. Browser automation, desktop control and commands have separate permissions. [Research controls](docs/FEATURES.md#research-and-computer-use)
+- **Keep LocDex on the taskbar.** Minimising keeps work running. Hiding the window in the notification area is optional. The new launch screen shows the transparent LocDex logo for three seconds.
+
 ## Why we built LocDex
 
 Switching models shouldn't mean explaining months of work all over again. The conversation that explains *why* a project works a certain way may be in one app, the code in another folder and the next steps buried in an old reply.
@@ -89,14 +97,14 @@ Open the menu at the top left to switch between LocDex Code, LocDex Chat and you
 | Your chosen model | Write answers, interpret supported images and request tools | Configure in your backend |
 | Windows code sandbox | Restrict project commands and edits | Optional setup download |
 
-The **v0.24.1** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
+The **v0.25.0** app files take about **377 MiB** on disk. LocDex supports Windows 10 build 19041 or later on x64. Your inference engine and model need additional disk space and memory. You can update the engine independently. No separate AI monitor or workspace index service is required.
 
 Setup checks the PC for optional voice and browser components. Open **Settings → Help → System status** to check again or get missing components from Microsoft. Whisper needs Windows 11, a [compatible CPU](docs/ARCHITECTURE.md#recognition-requirements) and the Visual C++ x64 runtime. Dictation can also use an installed Windows speech recogniser. Spoken replies use Kokoro and require Visual C++ x64. Web research needs Microsoft Edge WebView2.
 
 ## Get started
 
 1. Download the [latest installer](https://github.com/mcaoestudios/LocDex/releases/latest/download/LocDex-Setup-x64.exe) and its [SHA-256 checksum](https://github.com/mcaoestudios/LocDex/releases/latest/download/LocDex-Setup-x64.exe.sha256). Verify the download before opening it.
-2. Run setup. Choose your memory folder, connect any existing histories and select the optional sandbox if you plan to use Code tools. You can add histories later under **Settings → Imports & migration**.
+2. Run setup. On **Backend folders**, check detected installations or use **Browse** to select the program folder. Grey paths are suggestions. Choose **Skip for now** if needed. Pick a memory folder, connect any existing histories and select the optional sandbox for Code tools. You can add histories later under **Settings → Imports & migration**.
 3. Install [Basalt](https://github.com/jesdga95/basalt/releases/latest) or [Strata](https://github.com/Niko1221/Strata/releases/latest) if needed. Configure at least one model in that backend.
 4. Open **Settings → Models**. Choose your backend and click **Start AI**. LocDex checks for a running service and looks for installed runtimes and server profiles. Review the paths before approving automatic launch. For a portable installation, choose **Installation & model folders**.
 5. Choose a model from the server list. Start a chat or add a project folder. For voice, open **Settings → Voice** to preview the voices.

@@ -46,6 +46,7 @@ public partial class Shell
         connecting=true;serverLoading=false;
         connection=start?$"Starting {Basalt.Engine}…":load==null?$"Checking {Basalt.Engine}…":"Loading "+load+"…";
         selected=null;
+        bool healthy=false;
         DisplayModel();
         try
         {
@@ -60,6 +61,7 @@ public partial class Shell
             {
                 if(load!=null)await Basalt.Load(load,ct);
                 h=await Basalt.Health(ct);
+                healthy=true;
                 runningEngines[Basalt.Engine]=Profile.Port;
                 models=await Basalt.Models(ct);
             }
@@ -71,13 +73,16 @@ public partial class Shell
             }
             else connection=h.Loading?"Loading model · Refresh when ready":models.Length==0?"Server connected but no models were advertised. Configure a model in "+Basalt.Engine+" and refresh.":"Server connected. Select a model from the model menu.";
         }
-        catch(Exception ex){runningEngines.Remove(Basalt.Engine);connection=start?StartupError(ex):Error(ex);models=[];}
+        catch(Exception ex){
+            if(!healthy)runningEngines.Remove(Basalt.Engine);
+            connection=start?StartupError(ex):Error(ex);models=[];
+        }
         finally{connecting=false;DisplayModel();}
     }
 
     void DisplayModel()
     {
-        string label=connecting?"Connecting…":queuedModel is {} q?"Next · "+q.model:selected??(runningEngines.ContainsKey(Basalt.Engine)?"Select model":Basalt.Engine+" offline");
+        string label=connecting?"Connecting…":queuedModel is {} q?"Next · "+q.model:selected??(EngineRunning?"Select model":Basalt.Engine+" offline");
         RefreshEngineControls();
         ModelButton.Content=label+"  ⌄";
         ModelButton.ToolTip=ModelStatus;
@@ -131,8 +136,11 @@ public partial class Shell
                 rows.Add(("Refresh models",()=>_=Connect()));
             }
         }
-        rows.Add(("Start AI",()=>_=StartSelected()));
-        rows.Add(("Stop AI",()=>_=StopSelected(false)));
+        if(!EngineBusy){
+            if(Owned)rows.Add(("Stop AI",()=>_=StopSelected(false)));
+            else if(EngineRunning)rows.Add(("Stop AI",()=>_=StopExternal()));
+            else rows.Add(("Start AI",()=>_=StartSelected()));
+        }
         AddLocationMenu(rows);
         rows.Add(("Local AI settings",()=>Page("Models")));
         rows.Add(("Usage",()=>Page("Usage")));
@@ -170,7 +178,11 @@ public partial class Shell
         }
         else if(failures.TryGetValue(turns,out var failure))
         {
-            Messages.Children.Add(new TextBlock{Text=failure,TextWrapping=TextWrapping.Wrap,Foreground=Paint("#EBAF85")});
+            var prior=recentJobs.FirstOrDefault(j=>j.Turns==turns);
+            if(prior is {Activity.Count:>0} && prior.Status!="Completed")
+                Messages.Children.Add(new WorkPanel(prior.Model,new ReplyWork(prior.Clock.ElapsedMilliseconds,"",prior.Activity.ToArray()),null));
+            Messages.Children.Add(new TextBlock{Text=failure,TextWrapping=TextWrapping.Wrap,
+                Foreground=Paint(failure.StartsWith("Generation stopped.")?"#A5A5A5":"#EBAF85")});
             var retry=new Button{Content="Retry",HorizontalAlignment=HorizontalAlignment.Left};
             retry.Click+=async(_,_)=>{
                 if(running!=null || connecting)return;
@@ -203,7 +215,10 @@ public partial class Shell
         if(minutes>0)cancel.CancelAfter(TimeSpan.FromMinutes(minutes));
         var job=new Job(chat,turns,id,cancel){Steering=steering};
         var tools=main && !spoken?ToolsFor(chat,cancel.Token):null;
-        if(tools!=null)WireWorkspace(job,tools);
+        if(tools!=null){
+            WireWorkspace(job,tools);
+            job.FinishResearch=()=>tools.ResearchClosed=true;
+        }
         ComputerOverlay? overlay=null;
         if(tools!=null)tools.BeginComputer=()=>Dispatcher.Invoke(()=>{
             cancel.Token.ThrowIfCancellationRequested();
@@ -267,6 +282,8 @@ public partial class Shell
                 speechDelta?.Invoke(piece);
             }
             var question=snapshot.LastOrDefault(t=>t.Model==null)?.Text??"";
+            if(main && !spoken && !library.AllowResearchRequests && ResearchRequest.IsLookup(question))
+                throw new InvalidDataException("Web research is off. Turn on Web research in Settings → Web & browser, then retry this lookup. Browser automation is a separate setting.");
             var summarise=main && library.SmartCompaction;
             string[]? related=null;
             async Task<string[]> Expand(){
@@ -316,7 +333,7 @@ public partial class Shell
             if(!cancel.IsCancellationRequested && ex is (System.Net.Http.HttpRequestException {StatusCode:null} or System.Net.Http.HttpIOException or EndOfStreamException) && selected!=null)
                 _=RecoverConnection(false);
             job.Status=job.Stopped?"Stopped":cancel.IsCancellationRequested?"Timed out":"Failed";
-            failures[turns]=(tools?.Events.Count>0?string.Join("\n",tools.Events)+"\n":"")+(job.Stopped?"Generation stopped.":cancel.IsCancellationRequested?"Task timed out. Change the timeout under Work preferences.":Error(ex))+
+            failures[turns]=(job.Stopped?"Generation stopped.":cancel.IsCancellationRequested?"Task timed out. Change the timeout in Settings → Agent tools.":Error(ex))+
                 (buffer.Length>0?"\n\nIncomplete response\n"+buffer:"");
         }
         finally
@@ -324,6 +341,7 @@ public partial class Shell
             timer.Stop();
             overlay?.Dispose();
             if(main && researchChat==chat)EndResearch();
+            job.FinishResearch=null;
             job.Redirect=null;
             job.Steering=null;
             if(job.Status!="Completed")target.State.QueuePaused=true;

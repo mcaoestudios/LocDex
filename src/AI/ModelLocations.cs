@@ -18,10 +18,29 @@ public partial class Shell
     static bool NeedsProfile(string name,string program)=>Path.GetFileName(program).Equals(name=="Basalt"?"basalt.exe":"python.exe",StringComparison.OrdinalIgnoreCase);
     static bool SameLocation(string x,string y)=>string.Equals(x,y,StringComparison.OrdinalIgnoreCase);
 
-    void SaveLocation(string name,int slot,bool remove=false){
+    // Setup supplies folder choices only. It cannot approve or start an executable.
+    void ApplySetupFolders(string directory){
+        try{
+            var file=AppPaths.Child(directory,"LocDex.backends.txt");
+            if(!File.Exists(file))return;
+            AppPaths.CheckParents(file);
+            if(new FileInfo(file).Length>65536)throw new IOException();
+            var choices=File.ReadAllLines(file);
+            if(choices.Length!=2)throw new IOException();
+            File.Delete(file);
+            for(int i=0;i<choices.Length;i++){
+                string folder=choices[i].Trim();
+                if(folder.Length!=0)SaveLocation(i==0?"Basalt":"Strata",-1,setupFolder:folder);
+            }
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){
+            desktop.Notice(this,"Check your backend installation folders in Settings → Models. Setup could not apply the saved choices.",LocationsPage);
+        }
+    }
+
+    void SaveLocation(string name,int slot,bool remove=false,string? setupFolder=null){
         var p=EngineFor(name);
         bool installation=slot<0;
-        if(installation && name==Basalt.Engine && (connecting || stoppingEngine || installing)){
+        if(name==Basalt.Engine && (espSaving || installation && (connecting || stoppingEngine || installing))){
             desktop.Notice(this,"Wait for the current engine operation to finish and try again.",LocationsPage);
             return;
         }
@@ -29,9 +48,12 @@ public partial class Shell
         if(remove && previous=="")return;
         string folder="";
         if(!remove){
-            var pick=new OpenFolderDialog{Title=installation?"Locate "+name:"Choose "+name+" model folder "+(slot+1)};
-            if(Directory.Exists(previous))pick.InitialDirectory=previous;
-            var chosen=desktop.PickFolders(this,pick).FirstOrDefault();
+            var chosen=setupFolder;
+            if(chosen==null){
+                var pick=new OpenFolderDialog{Title=installation?"Locate "+name:"Choose "+name+" model folder "+(slot+1)};
+                if(Directory.Exists(previous))pick.InitialDirectory=previous;
+                chosen=desktop.PickFolders(this,pick).FirstOrDefault();
+            }
             if(chosen==null)return;
             try{
                 if(!PcSetup.Local(chosen) || !Directory.Exists(chosen))throw new IOException("Choose an existing folder on a local drive.");
@@ -49,8 +71,10 @@ public partial class Shell
         var next=p.Copy();
         if(installation){
             if(p.Program!="" && !SameLocation(p.Program,EngineSetup.Resolve(name,folder)??"")){
-                if(!desktop.Confirm(this,"This clears the old launcher approval. Configure the new installation before starting it. Any running server will keep running.","Change "+name+" installation"))return;
+                string change=setupFolder==null?"":$"Use the {name} installation selected during setup?\n\n{folder}\n\n";
+                if(!desktop.Confirm(this,change+"This clears the old launcher approval. Configure the new installation before starting it. Any running server will keep running.","Change "+name+" installation"))return;
                 next.Program=next.Config=next.Fingerprint=next.ServerPython=next.CudaBin="";
+                next.EspModels=[];
                 next.Restart=next.Auto=false;
             }
             next.InstallFolder=folder;
@@ -64,6 +88,7 @@ public partial class Shell
         if(!ReferenceEquals(p,EngineFor(name)))return;
         Assign(next);
         if(!Save()){Assign(p);return;}
+        if(setupFolder!=null)return;
         var offset=SettingsScroll.VerticalOffset;
         Page(PageTitle.Text);
         SettingsScroll.ScrollToVerticalOffset(offset);
@@ -72,6 +97,7 @@ public partial class Shell
     void LocationOptions(){
         Option("Models","Return to backend and startup controls.","Back",()=>Page("Models"));
         foreach(var name in new[]{"Basalt","Strata"}){
+            SettingsHeading(name);
             var p=EngineFor(name);
             string? program=ProgramFor(name);
             void Row(string title,string text,int slot,bool assigned){

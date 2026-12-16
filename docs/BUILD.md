@@ -12,15 +12,21 @@ Queue waits for the reply to finish. Edit, reorder or remove pending messages, o
 
 Each conversation has its own queue, shared across the main and detached windows, while side chats have separate queues.
 
-Under Settings → General → Follow-up behavior choose Ask every time, Steer or Queue. Ctrl+Enter queues directly or steers if Queue is the default. With a Ctrl+Enter send preference, use Ctrl+Shift+Enter for the alternate action.
+Under Settings → Chat & files → Follow-up behavior choose Ask every time, Steer or Queue. Ctrl+Enter queues directly or steers if Queue is the default. With a Ctrl+Enter send preference, use Ctrl+Shift+Enter for the alternate action.
 
 ## Starting an AI engine
 
+Setup looks for Basalt and Strata in common installation folders. Use **Browse** to select a different program folder or **Skip for now**. LocDex checks again when it opens. You only need one backend. Set model folders separately in **Settings → Models**.
+
 Connect to a running local service or find a supported Basalt or Strata installation, including versioned and portable layouts. Review a detected server profile, choose from multiple matches or browse for your own. Approve the startup paths once before automatic launch. Engine downloads and model configuration remain separate.
 
-Troubleshooting covers occupied ports, missing dependencies, invalid profiles and startup failures. LocDex leaves externally started servers under their owner's control.
+Troubleshooting covers occupied ports, missing dependencies, invalid profiles and startup failures. Automatic startup leaves external servers alone. The red **Stop AI** action requires explicit confirmation and a verified idle server in the current Windows session.
 
 ## Model server controls
+
+For an external server, choose the red **Stop AI** button and review the server details before confirming. Wait for active and queued work to finish. Stopping disconnects other clients and clears the live cache. Choose **Start AI** to run the server through LocDex.
+
+The monitor and **Settings → Models** show ESP availability. Supported live switches apply on the next reply. For compatible LocDex-managed Qwen4 profiles, an optional download may reduce refusals and change answer quality for all clients. LocDex verifies the file and asks before restarting the server. Keep the same chat.
 
 Set separate Basalt and Strata installation paths with up to four model folder shortcuts per backend. Switch only to models advertised by your server. If a direct model file was in use before, choose a JSON server profile in Settings → Models.
 
@@ -35,6 +41,10 @@ Setup checks for signed Git for Windows. LocDex checks the executable and its pu
 Sign in to GitHub.com through Git Credential Manager. Review open items, create pull requests and manage issues. Draft commit messages and PR descriptions with the selected local model before publishing.
 
 ## Setup on a new PC
+
+The transparent logo appears for three seconds on launch. Minimising keeps LocDex on the taskbar by default. To use the notification area instead, enable **Minimise to tray** under **General**.
+
+Use **Settings → Web & browser** to enable research. From the composer, choose **Allow for this chat** to keep researching across replies. Permission to search and read pages is separate from browser automation, computer use and shell commands.
 
 Setup checks CPU, graphics and sensors directly, even without a running AI service. The live monitor still uses available backend readings. Minimized windows request an approval notification even while Windows is still changing focus.
 

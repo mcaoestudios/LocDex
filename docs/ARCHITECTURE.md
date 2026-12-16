@@ -73,6 +73,8 @@ Pronunciation dictionaries, preview clips, native libraries and the .NET runtime
 
 Ports are configurable. Keep the HTTP server bound to loopback. Strata Desktop needs to expose its model server. For Terminal, LocDex checks the installation root and `terminal/current` for the server and a Python executable in `python` or `.venv/Scripts`.
 
+The installer checks common locations and supported version folders. Unchanged suggestions stay under automatic discovery. A manual selection is passed to the default workspace on first launch and checked again. Changing a previously approved executable requires confirmation and clears its old startup approval. Setup never launches a backend to test its path.
+
 1. In **Settings → Models**, select the backend and port. LocDex probes local server health and checks standard install folders, Windows uninstall entries and PATH. Detection does not approve an executable.
 2. If detection misses a portable copy, open **Installation & model folders**. Choose the installation folder or return to automatic detection. Configure up to four local folder shortcuts **per backend**.
 3. **Start AI** checks the saved location first. Detection also recognises backend home and data directory variables, standard Windows installation locations, fixed-drive AI folders, current and numbered releases. When a Basalt installation includes `serve/server.py`, LocDex looks for the installation’s Python runtime and optional CUDA libraries. Changes to the library search path apply only to the child process.
@@ -89,7 +91,7 @@ The client uses `/health` for readiness, `/v1/chat/completions` for streaming re
 
 ### Startup, recovery and resource use
 
-- **Stop AI** checks whether a LocDex-managed server can stop normally. **Force stop** can terminate the process tree and lose incomplete work. LocDex does not adopt an externally launched server for shutdown.
+- **Stop AI** checks for idle work. For external servers, the red button verifies the loopback listener, Windows account, session, backend command and server health. It asks for confirmation, rechecks the listener, unloads the model, checks for new work and ends only the verified server process. **Force stop** is restricted to LocDex-launched process trees and can lose incomplete work.
 - After a detected interruption, LocDex can retry the connection up to three times. It does not resubmit prompts or rerun tools. Optional **Restart after a crash** applies to an approved automatic launcher and has a five-minute cooldown.
 - Whisper runs on the CPU. Kokoro runs sequentially with up to four CPU threads, with worker spinning disabled. The chosen language model normally accounts for much of the CPU, GPU and memory demand. Measure it separately from the desktop process.
 - Open **Settings → Help → System status** to check hardware. LocDex combines Windows counters, available backend metrics, NVIDIA driver readings and compatible LibreHardwareMonitor or OpenHardwareMonitor providers. It does not install sensor drivers. A dash means a reading was unavailable.
@@ -142,7 +144,7 @@ dotnet bin/public/LocDex.dll --measure
 
 ## Build from source
 
-Use a clean checkout on Windows x64 with the .NET 10 SDK and Inno Setup 6. The release script checks for stale publish output, builds the application, runs the self-check, compiles setup and generates the checksum.
+Use a clean checkout on Windows x64 with the .NET 10 SDK and Inno Setup 6. The release script checks for stale publish output, builds the application, runs the self-check, compiles setup and generates the checksum. The installer uses the checked-in `Assets/SetupPanel.png`. To edit its text or artwork, change `scripts/Render-SetupPanel.ps1` and run it in an STA PowerShell session on Windows before packaging.
 
 ```powershell
 .\scripts\Build-Release.ps1

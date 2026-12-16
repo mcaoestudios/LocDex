@@ -57,7 +57,7 @@ public partial class Shell
         }
         Chips();
         add.Click+=(_,_)=>{
-            if(!library.AllowFiles){desktop.Notice(window,"Enable attachments under Permissions.","Attachments");return;}
+            if(!library.AllowFiles){desktop.Notice(window,"Enable file attachments in Settings → Chat & files.","Attachments");return;}
             foreach(var path in desktop.PickFiles(window,new OpenFileDialog {Multiselect=true,Title="Attach files"}))
                 if(!files.Any(p=>Path.GetFileName(p).Equals(Path.GetFileName(path),StringComparison.OrdinalIgnoreCase)))files.Add(path);
             Chips();
@@ -99,7 +99,7 @@ public partial class Shell
         };
         send.Click+=async(_,_)=>{
             if(Active(chat.Turns) is {} active){SendOrStop(composer,active);return;}
-            if(!Available(chat) || copying || connecting || (files.Count==0 && string.IsNullOrWhiteSpace(prompt.Text)) || !windowSends.Add(chat))return;
+            if(!Available(chat) || copying || connecting || stoppingEngine || (files.Count==0 && string.IsNullOrWhiteSpace(prompt.Text)) || !windowSends.Add(chat))return;
             bottom.IsEnabled=false;
             try
             {

@@ -16,7 +16,7 @@ public partial class Shell
     }
     async Task DetectEngines(bool first){
         if(installing || connecting || stoppingEngine)return;
-        installing=true;
+        installing=true;RefreshEngineControls();
         try{
             var primary=EngineSetup.Probe(library.Engines.Basalt.Port);
             var secondary=EngineSetup.Probe(library.Engines.Strata.Port);
@@ -78,7 +78,7 @@ public partial class Shell
         return result;
     }
     async Task ChooseEngineFile(bool launcher,string? program=null,string? folder=null,bool discover=false){
-        if(installing || connecting || Owned || stoppingEngine || jobs.Count!=0){
+        if(installing || connecting || Owned || stoppingEngine || espSaving || jobs.Count!=0){
             desktop.Notice(this,"Finish any active tasks and stop AI started by LocDex before changing the startup configuration.",LocationsPage);
             return;
         }
@@ -128,6 +128,7 @@ public partial class Shell
             if(next.Port is <1024 or >65535)throw new IOException("Choose a local port between 1024 and 65535.");
             var runtime=next.ServerPython==""?"":"\n"+next.ServerPython+"\n"+Path.Combine(EngineSetup.Root(next.Program),"serve","server.py")+(next.CudaBin==""?"":"\nCUDA · "+next.CudaBin);
             next.Fingerprint=Signature(next,profileBytes);
+            if(next.Fingerprint!=p.Fingerprint)next.EspModels=[];
             if(!desktop.Confirm(this,$"Start {name} now and whenever LocDex opens?\n\n{next.Program}{runtime}\n{next.Config}\nLocal port · {next.Port}\n\nAn existing server keeps its current model until restarted.\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
             if(connecting || Owned || jobs.Count!=0 || name!=Basalt.Engine || !ReferenceEquals(p,Profile))return;
             if(name=="Basalt")library.Engines.Basalt=next;else library.Engines.Strata=next;

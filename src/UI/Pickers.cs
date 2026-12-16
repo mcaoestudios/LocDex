@@ -41,6 +41,7 @@ public partial class Shell
         string previous=Current.Folder;
         if(previous!=key)
         {
+            Current.AllowWebForChat=false;
             Current.Folder=key;
             if(Current.Turns.Count>0 && !Save()) Current.Folder=previous;
         }

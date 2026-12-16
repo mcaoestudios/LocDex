@@ -57,7 +57,7 @@ public partial class Shell
         if(selected==null || connecting || BusyChat(chat) || chat.General || !ReferenceEquals(chat,Current))return;
         using var cancel=new CancellationTokenSource();
         if(library.TimeoutMinutes>0)cancel.CancelAfter(TimeSpan.FromMinutes(Math.Min(library.TimeoutMinutes,1440)));
-        var tools=ToolsFor(chat,cancel.Token);
+        var tools=ToolsFor(chat,cancel.Token,projectTask:true);
         if(tools==null)return;
         var job=new Job(chat,chat.Turns,selected,cancel);
         WireWorkspace(job,tools);

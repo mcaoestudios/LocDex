@@ -74,7 +74,8 @@ internal static class EngineSetup
             try{
                 if(!Directory.Exists(dir) || File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))continue;
                 foreach(var path in Directory.EnumerateFiles(dir,"*.json").Take(100)){
-                    if(Path.GetFileName(path).Contains(".totals.",StringComparison.OrdinalIgnoreCase))continue;
+                    if(Path.GetFileName(path).Contains(".totals.",StringComparison.OrdinalIgnoreCase) ||
+                        Path.GetFileName(path).StartsWith(".locdex-esp-",StringComparison.OrdinalIgnoreCase))continue;
                     try{
                         var f=new FileInfo(path);
                         if(f.Length>1024*1024 || f.Attributes.HasFlag(FileAttributes.ReparsePoint))continue;

@@ -5,6 +5,7 @@ dist/
 *.user
 /installer/*
 !/installer/LocDex.iss
+!/installer/SetupPages.iss
 *.pdb
 *.log
 *.sqlite*

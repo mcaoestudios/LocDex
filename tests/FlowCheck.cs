@@ -41,15 +41,19 @@ public partial class Shell
     {
         internal bool? enabled=false;
         internal string model="Fixture",service="basalt";
+        internal bool loaded=true,loading,changesRefusals;
+        internal string? vector,metricsModel;
         internal bool fail;
         internal int writes,loads;
         protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
         {
             if(service=="offline")throw new System.Net.Http.HttpRequestException("Offline fixture");
             if(request.RequestUri!.AbsoluteUri=="http://127.0.0.1:8080/health" && request.Method==System.Net.Http.HttpMethod.Get)
-                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{service=request.Headers.TryGetValues("X-Fixture",out var fixtureService)?fixtureService.Single():service,status="ok",model,loaded=true,tools=true,reasoning=false,esp=enabled})};
+                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{service=request.Headers.TryGetValues("X-Fixture",out var fixtureService)?fixtureService.Single():service,status="ok",model,loaded,loading,tools=true,reasoning=false,esp=enabled,esp_changes_refusals=changesRefusals})};
             if(request.RequestUri.AbsolutePath=="/status")
                 return new(){Content=System.Net.Http.Json.JsonContent.Create(new{busy=false,queued=0})};
+            if(request.RequestUri.AbsolutePath=="/metrics")
+                return new(){Content=System.Net.Http.Json.JsonContent.Create(new{engine=new{model=metricsModel??model,cvec=vector}})};
             if(request.RequestUri.AbsolutePath=="/v1/models")
                 return new(){Content=System.Net.Http.Json.JsonContent.Create(new{data=new[]{new{id="Available"}}})};
             if(request.RequestUri.AbsolutePath=="/v1/load"){
@@ -63,6 +67,7 @@ public partial class Shell
             writes++;
             if(fail)return new(System.Net.HttpStatusCode.InternalServerError);
             using var body=System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            if(body.RootElement.GetProperty("model").GetString()!=model)throw new Exception("ESP target mismatch");
             enabled=body.RootElement.GetProperty("esp").GetBoolean();
             return new(){Content=System.Net.Http.Json.JsonContent.Create(new{esp=enabled})};
         }
@@ -197,6 +202,14 @@ public partial class Shell
         internal BitmapSource? image;
         internal bool yes;
         internal int approvals;
+        internal ResearchDecision? researchDecision;
+        internal int tabChoices;
+        public override ResearchDecision ApproveResearch(Window owner,string request,CancellationToken ct,bool askTabs)
+        {
+            approvals++;
+            if(askTabs)tabChoices++;
+            return researchDecision??new(yes?ResearchScope.Reply:ResearchScope.Deny);
+        }
         public override bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,bool computerTask=false)
         {approvals++;remember?.Invoke(yes);return yes;}
         internal string? explorerFolder;
@@ -207,8 +220,10 @@ public partial class Shell
         public override string[] PickFiles(Window owner,OpenFileDialog dialog){pickedDirectory=dialog.InitialDirectory;return files;}
         public override string[] PickFolders(Window owner,OpenFolderDialog dialog)=>folders;
         public override string? SaveAs(Window owner,SaveFileDialog dialog)=>destination;
-        public override bool Confirm(Window owner,string message,string title)=>yes;
-        public override void Notice(Window owner,string message,string title)=>notice=title;
+        internal string lastConfirmation="";
+        public override bool Confirm(Window owner,string message,string title){lastConfirmation=message;return yes;}
+        internal string lastNoticeMessage="";
+        public override void Notice(Window owner,string message,string title){notice=title;lastNoticeMessage=message;}
         public override string[] ClipboardFiles()=>[];
         public override BitmapSource? ClipboardImage()=>image;
         public override void Copy(string text)=>clipboard=text;
@@ -237,6 +252,7 @@ public partial class Shell
             var s=new Shell(data,Path.Combine(dir.FullName,"Custom memory ü")){desktop=env,Opacity=0,ShowActivated=false,ShowInTaskbar=false};
             s.Show();
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(s.Dispatcher));
+            CheckEspProfiles(dir.FullName,Assert);
             void Assert(bool ok,string message)
             {
                 if(!ok) throw new Exception(message);
@@ -326,6 +342,8 @@ public partial class Shell
                 thumb.HorizontalAlignment==(on?HorizontalAlignment.Right:HorizontalAlignment.Left);
             s.SetEsp(new("Fixture",false));
             Assert(EspColour(s.monitorEsp!,false),"Panel ESP off is white");
+            Assert(s.monitorEspHint?.Text.Contains("next reply")==true && s.monitorEspHint.Text.Contains("No restart"),
+                "Live ESP tells users to continue in the same thread");
             Click(s.monitorEsp!);UntilReady(()=>!s.espSaving);
             Assert(espServer.enabled==true && espServer.writes==1 && s.espState?.Enabled==true,"Panel enables ESP directly");
             Assert(EspColour(s.monitorEsp!,true),"Panel ESP on is green");
@@ -576,16 +594,24 @@ public partial class Shell
             Click(Find(s.Nav,"Search"));s.Query.Text="Second message";
             Click(Find(s.Results,"Reviewed"));Assert(s.Current==original,"Search result opens chat");
             s.Query.Clear();
-            Click(s.WebButton);
-            foreach(var name in new[]{"Browser automation","Web research","File attachments"}) Setting(name);
+            Click(s.WebButton);Choose("Permission settings…");
+            Assert(s.PageTitle.Text==WebSettings && !Nodes<TextBlock>(s.PageBody).Any(t=>t.Text=="File attachments"),"Web permissions stay with browser controls");
+            foreach(var name in new[]{"Browser automation","Web research"})Setting(name);
+            Setting("Allow for this chat");Assert(original.AllowWebForChat,"Settings grant updates this chat");
+            Setting("Allow for this chat");Assert(!original.AllowWebForChat,"Settings revoke updates this chat");
+            Click(Find(s.Sections,ChatSettings));Setting("File attachments");
             Assert(s.library.AllowAutomationRequests && s.library.AllowResearchRequests && !s.library.AllowFiles,"Permission switches");
-            Click(s.ReturnButton);Click(s.AddButton);Choose("Enable attachments…");Setting("File attachments");
+            Click(s.ReturnButton);Click(s.AddButton);Choose("Enable attachments…");
+            Assert(s.PageTitle.Text==ChatSettings,"Attachment menu opens Chat & files");Setting("File attachments");
             Click(Find(s.Sections,"Personalization"));
             Nodes<TextBox>(s.PageBody).Single().Text="Instructions";
             Click(Find(s.PageBody,"Save instructions"));Click(s.ReturnButton);
             Click(s.AddButton);Choose("Insert custom instructions");
             Assert(s.Prompt.Text.Trim()=="Instructions","Saved instructions inserted");
-            Click(s.ModelButton);Choose("Local AI settings");Assert(s.PageTitle.Text=="Models","Model settings");Click(s.ReturnButton);
+            Click(s.ModelButton);
+            Assert(Nodes<TextBlock>(s.flyout!.Child).Any(t=>t.Text=="Start AI") &&
+                !Nodes<TextBlock>(s.flyout.Child).Any(t=>t.Text=="Stop AI"),"Offline model menu offers only Start AI");
+            Choose("Local AI settings");Assert(s.PageTitle.Text=="Models","Model settings");Click(s.ReturnButton);
             Click(s.LocalButton);Choose("On your computer");Assert(!s.inSettings && s.flyout==null,"Run location menu");
             foreach(var tip in new[]{"Context window · No model connected","Prompt cache · No data"})
             {
@@ -705,7 +731,10 @@ public partial class Shell
             s.selected="Model A";
             s.testModelLoad=id=>Task.FromResult(new ModelState(id,8192,true,false,true));
             s.running=new CancellationTokenSource();
-            Click(s.ModelButton);Choose("Model B");
+            Click(s.ModelButton);
+            Assert(!Nodes<TextBlock>(s.flyout!.Child).Any(t=>t.Text=="Start AI") &&
+                Nodes<TextBlock>(s.flyout.Child).Any(t=>t.Text=="Stop AI"),"External model menu offers Stop AI instead of Start AI");
+            Choose("Model B");
             Assert(s.queuedModel?.model=="Model B" && s.selected=="Model A","Queue without interrupting active model");
             Click(s.ModelButton);Choose("Cancel model switch");
             Assert(s.queuedModel==null && s.selected=="Model A","Cancel queued model");
@@ -722,15 +751,44 @@ public partial class Shell
                 "Immediate model switch retains approval mode");
             s.useBasalt=false;s.testModelLoad=null;s.selected=null;s.models=[];
             s.pending.Clear();s.RefreshFiles();
-            Click(s.Access);Choose("Permission settings…");Assert(s.PageTitle.Text=="Permissions","Permissions page");
+            Click(s.Access);Choose("Permission settings…");Assert(s.PageTitle.Text==AgentSettings,"Project permissions open Agent tools");
+            Assert(!Nodes<TextBlock>(s.PageBody).Any(t=>t.Text=="Remember my choice"),"Full access hides approval memory");
+            Setting("Ask for approval");
+            Assert(s.accessMode==0,"Return to Ask before checking approval history");
             Click(s.ReturnButton);
             Click(Find(s.Root,"Settings (Ctrl+,)"));
-            foreach(var (icon,title) in Pages)
+            foreach(var (_,_,title,_) in Pages)
             {
                 Click(Find(s.Sections,title));
                 Assert(s.PageTitle.Text==title,"Settings navigation · "+title);
             }
             void Section(string title)=>Click(Find(s.Sections,title));
+            {
+                var groups=s.Sections.Children.OfType<TextBlock>().Select(t=>t.Text);
+                Assert(groups.SequenceEqual(new[]{"App","Conversations","Local AI","Workspace & data","Support & updates"}),"Settings navigation groups");
+                foreach(var (query,title,control) in new (string,string,string)[]{
+                    ("taskbar","General","Minimise to tray"),("file permissions",ChatSettings,"File attachments"),("browser",WebSettings,"Web research"),
+                    ("approval",AgentSettings,"Remember my choice"),("timeout",AgentSettings,"Task timeout"),
+                    ("updates","Updates","GitHub releases"),("hardware","System status","Hardware sensors"),
+                    ("zoom","Accessibility","Zoom"),("backup","Device storage","Back up workspace"),
+                    ("steer",ChatSettings,"Follow-up behavior"),("sync",MigrationPage,"Automatic history sync")
+                }){
+                    s.SettingsQuery.Text=query;
+                    Section(title);
+                    Assert(s.PageTitle.Text==title && Nodes<TextBlock>(s.PageBody).Any(t=>t.Text==control),"Find setting · "+control);
+                }
+                Setting(PolicyPage);
+                Assert(MigrationPolicy.Defaults.Keys.All(key=>Nodes<TextBlock>(s.PageBody).Count(t=>t.Text==key)==1),
+                    "Every migration permission appears once");
+                Section(WebSettings);
+                if(Environment.GetEnvironmentVariable("LOCDEX_PROFILE_PREVIEW")=="1"){
+                    var stage=s.Preferences;
+                    var shot=new RenderTargetBitmap((int)Math.Ceiling(stage.ActualWidth),(int)Math.Ceiling(stage.ActualHeight),96,96,System.Windows.Media.PixelFormats.Pbgra32);
+                    shot.Render(stage);
+                    var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));
+                    using var image=File.Create(Path.Combine(AppContext.BaseDirectory,"settings-web.png"));png.Save(image);
+                }
+            }
             {
                 var modelServer=new EspServer();
                 using var modelClient=new System.Net.Http.HttpClient(modelServer){BaseAddress=new("http://127.0.0.1:8080/")};
@@ -821,14 +879,71 @@ public partial class Shell
             espServer.enabled=null;
             Setting("ESP");UntilReady(()=>!s.espSaving);
             Assert(espServer.writes==3 && !s.settingsEsp!.IsEnabled,"Unsupported ESP disabled");
+            Assert(s.espDescription!.Text.Contains("Other") && s.espDescription.Text.Contains("does not offer"),"ESP explains why the loaded model is unavailable");
+            void RefreshEspFixture(){
+                var readEsp=Basalt.Esp(default,client:espClient);
+                Pump(readEsp);s.SetEsp(readEsp.Result);
+            }
+            espServer.loaded=false;espServer.enabled=false;
+            RefreshEspFixture();Assert(!s.settingsEsp!.IsEnabled,"Unloaded ESP disabled");
+            espServer.loaded=true;espServer.loading=true;
+            RefreshEspFixture();Assert(!s.settingsEsp.IsEnabled,"Loading ESP disabled");
+            espServer.loading=false;espServer.changesRefusals=true;
+            RefreshEspFixture();
+            Assert(EspColour(s.settingsEsp,false) && s.espDescription.Text.Contains("safety refusals") &&
+                s.espDescription.Text.Contains("all apps"),"Shared ESP warning and initial off state");
+            bool previousYes=env.yes;
+            env.yes=false;
+            Setting("ESP");
+            Assert(espServer.writes==3 && espServer.enabled==false,"Declining the ESP warning makes no server change");
+            Assert(env.lastConfirmation.Contains("next reply") && env.lastConfirmation.Contains("Chat or Code"),
+                "Live ESP confirmation explains when the change takes effect");
+            env.yes=true;
+            Setting("ESP");UntilReady(()=>!s.espSaving);
+            Assert(espServer.enabled==true && espServer.writes==4 && s.espState!.ChangesRefusals,"Confirmation enables shared ESP on the backend");
+            Assert(EspColour(s.monitorEsp!,true) && EspColour(s.settingsEsp,true),"Shared ESP updates both controls");
+            env.yes=false;
+            Setting("ESP");UntilReady(()=>!s.espSaving);
+            Assert(espServer.enabled==false && espServer.writes==5 && EspColour(s.settingsEsp,false),"Turning off shared ESP always works without confirmation");
+            env.yes=previousYes;
+            espServer.changesRefusals=false;
+            espServer.model="Qwen4-35B-A3B-NVFP4";espServer.enabled=null;espServer.vector="0";
+            RefreshEspFixture();
+            Assert(s.espState?.Vector=="0" && !s.settingsEsp.IsEnabled && s.espDescription.Text.Contains("external"),
+                "External Qwen4 engine is never taken over");
+            var oldConfig=s.Profile.Config;
+            s.Profile.Config=Path.Combine(dir.FullName,"example.json");
+            s.SetEsp(s.espState);
+            foreach(var button in new[]{s.monitorEsp!,s.settingsEsp}){
+                var help=System.Windows.Automation.AutomationProperties.GetHelpText(button);
+                Assert(System.Windows.Controls.ToolTipService.GetShowOnDisabled(button) &&
+                    button.ToolTip is TextBlock tip && tip.Text==help && help.Contains("Click Stop AI to stop the external Basalt server") &&
+                    help.Contains("Start AI in LocDex") && help.Contains("Reselect "+espServer.model) &&
+                    help.Contains("Other apps using it will disconnect"),"Disabled ESP tooltip explains external restart");
+            }
+            Assert(s.monitorEspHint!.Text.Contains("Start AI in LocDex") && s.espDescription.Text.Contains(s.monitorEspHint.Text),
+                "ESP restart steps visible in the monitor and Models");
+            var tipBefore=s.settingsEsp.ToolTip;
+            s.SetEsp(s.espState);
+            Assert(ReferenceEquals(tipBefore,s.settingsEsp.ToolTip),"ESP tooltip stays open across monitor refreshes");
+            s.Profile.Config="";
+            s.SetEsp(s.espState);
+            Assert(s.monitorEspHint.Text.Contains("Settings → Models") && s.monitorEspHint.Text.Contains("configure"),
+                "Missing launcher profile gets ESP setup guidance");
+            s.Profile.Config=oldConfig;
+            espServer.metricsModel="Different";
+            RefreshEspFixture();Assert(s.espState?.Vector==null,"Stale ESP metrics rejected");
+            espServer.metricsModel=null;espServer.vector="project:8-33";
+            RefreshEspFixture();Assert(s.espState?.Vector=="project:8-33" && !s.settingsEsp.IsEnabled,"Existing external vector stays untouched");
+            espServer.model="Other";
             espServer.enabled=true;espServer.service="other";
             var wrongService=Basalt.Esp(default,new("Other",true),espClient);
             Pump(wrongService);
-            Assert(wrongService.Result==null && espServer.writes==3,"No ESP writes to unknown services");
+            Assert(wrongService.Result==null && espServer.writes==5,"No ESP writes to unknown services");
             espServer.service="offline";
             var offlineEsp=Basalt.Esp(default,new("Other",true),espClient);
             Pump(offlineEsp);
-            Assert(offlineEsp.Result==null && espServer.writes==3,"Offline ESP unavailable without write");
+            Assert(offlineEsp.Result==null && espServer.writes==5,"Offline ESP unavailable without write");
             espServer.service="basalt";
             Section("General");
             Assert(s.espPolling==null,"ESP polling stops outside Models");
@@ -875,7 +990,7 @@ public partial class Shell
                 Click(Find(w,"Close"));
             });
             Section("Appearance");Setting("Show tabs");Assert(s.Pane.Visible,"Settings toggle tabs");Setting("Show tabs");
-            Section("General");
+            Section(ChatSettings);
             Setting("Follow-up behavior");Choose("Queue");Assert(s.AlternateAction=="Steer","Follow-up queue default");
             Setting("Follow-up behavior");Choose("Steer");Assert(s.library.FollowUpAction=="Steer","Follow-up steer default");
             Setting("Follow-up behavior");Choose("Ask every time");Assert(s.library.FollowUpAction=="Ask every time","Restore follow-up chooser");
@@ -885,9 +1000,9 @@ public partial class Shell
             Setting("Usage indicators");Assert(s.Meters.Visibility==Visibility.Collapsed,"Hide indicators");Setting("Usage indicators");
             Section("Accessibility");Setting("High contrast");Assert(s.library.Contrast,"Contrast");
             Section("Appearance");Setting("Compact chat list");Assert(s.library.Compact,"Compact");
-            Setting("Smaller text");Assert(s.library.Zoom==90,"Zoom down");
-            Setting("Larger text");Setting("Larger text");Assert(s.library.Zoom==110,"Zoom up");
-            Setting("Zoom");Assert(s.library.Zoom==100,"Zoom reset");
+            Section("Accessibility");Click(Find(s.PageBody,"Smaller text"));Assert(s.library.Zoom==90,"Zoom down");
+            Click(Find(s.PageBody,"Larger text"));Click(Find(s.PageBody,"Larger text"));Assert(s.library.Zoom==110,"Zoom up");
+            Click(Find(s.PageBody,"Reset zoom"));Assert(s.library.Zoom==100,"Zoom reset");
             Section("Notifications");Setting("Message saved");Assert(s.library.SaveSound,"Notification switch");Setting("Message saved");
             Section("General");Setting("Startup mode");Assert(new Shell(data).Current.General,"Restart mode");Setting("Startup mode");
             Section("Projects");Setting("Flow project");Assert(s.library.Pins.Contains(key),"Settings pin");Setting("Flow project");
@@ -900,10 +1015,10 @@ public partial class Shell
                 Click(Find(w,"Changes"));Find(w,"Stage");Find(w,"Unstage");w.Close();
             });
             Setting("Show branch");Assert(s.library.ShowBranch,"Git switch");
-            Dialog(()=>Setting("Current project"),"Edit project",w=>Click(Find(w,"Close")));
+            Section("Projects");Dialog(()=>Setting("Current project"),"Edit project",w=>Click(Find(w,"Close")));
             Click(s.FolderButton);Click(Find(s.Results,"Flow project"));
             Assert(s.Current==original,"Footer picker retains chat");
-            Click(Find(s.Root,"Settings (Ctrl+,)"));Section("Models");Setting("Permissions");
+            Click(Find(s.Root,"Settings (Ctrl+,)"));Section(AgentSettings);
             foreach(var mode in Modes){Setting(mode);Assert(s.AccessText.Text.StartsWith(mode),"Settings · "+mode);}
             env.yes=false;
             Section("Usage");Setting("Device storage");Assert(s.PageTitle.Text=="Device storage","Storage link");
@@ -915,7 +1030,30 @@ public partial class Shell
             }
             foreach(string name in new[]{"Settings…","Personalization","Usage","Archived chats","Keyboard shortcuts","Help","About LocDex"})
             {
-                Click(Find(s.Sidebar,"LocDex"));Choose(name);
+                Click(Find(s.Sidebar,"LocDex"));
+                if(name=="Settings…")
+                {
+                    var menu=(FrameworkElement)s.flyout!.Child;
+                    menu.UpdateLayout();
+                    var rows=Nodes<Button>(menu).Where(b=>b.Content is DockPanel).ToArray();
+                    var cells=rows.Select(b=>((DockPanel)b.Content).Children.OfType<TextBlock>().ToArray()).ToArray();
+                    var titles=cells.Select(row=>row.Last().TranslatePoint(new Point(),menu).X).ToArray();
+                    var hints=cells.Where(row=>row.Length==3).Select(row=>row[0]).ToArray();
+                    var right=hints.Select(t=>t.TranslatePoint(new Point(t.ActualWidth,0),menu).X).ToArray();
+                    Assert(rows.Length==7 && cells.All(row=>row[^2].FontFamily.Source=="Segoe Fluent Icons") &&
+                        titles.Max()-titles.Min()<1 && rows.All(b=>b.ActualHeight==rows[0].ActualHeight),"Profile icons and labels align");
+                    Assert(hints.Select(t=>t.Text).SequenceEqual(new[]{"Ctrl+,","Ctrl+/","F1"}) &&
+                        right.Max()-right.Min()<1,"Profile shortcut column");
+                    Assert(s.flyout.Placement==System.Windows.Controls.Primitives.PlacementMode.Top &&
+                        Math.Abs(menu.ActualWidth-s.ProfileButton.ActualWidth)<1,"Profile menu fits the sidebar above its button");
+                    if(Environment.GetEnvironmentVariable("LOCDEX_PROFILE_PREVIEW")=="1"){
+                        var shot=new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth*2),(int)Math.Ceiling(menu.ActualHeight*2),192,192,System.Windows.Media.PixelFormats.Pbgra32);
+                        shot.Render(menu);
+                        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));
+                        using var image=File.Create(Path.Combine(AppContext.BaseDirectory,"profile-menu.png"));png.Save(image);
+                    }
+                }
+                Choose(name);
                 Assert(s.PageTitle.Text==(name=="Settings…"?"General":name),"Profile · "+name);Click(s.ReturnButton);
             }
             Menu("View","Zoom in");Assert(s.library.Zoom==110,"Menu zoom");Menu("View","Zoom out");
@@ -934,7 +1072,7 @@ public partial class Shell
             Menu("Edit","Paste");Assert(s.Prompt.Text=="Selection","Paste");
             Menu("Edit","Search chats");Assert(s.SearchBar.IsVisible,"Search command");Click(Find(s.SearchBar,"Close search"));
             env.files=[];Click(s.AddButton);Choose("Add photos…");Assert(s.pending.Count==0,"Cancel photo");
-            Click(s.AddButton);Choose("Browser permissions…");Assert(s.PageTitle.Text=="Permissions","Browser from plus");Click(s.ReturnButton);
+            Click(s.AddButton);Choose("Browser permissions…");Assert(s.PageTitle.Text==WebSettings,"Browser from plus");Click(s.ReturnButton);
             Click(s.AddButton);Choose("Choose project…");Click(Find(s.Results,"Flow project"));
             Dialog(()=>{Click(s.AddButton);Choose("New project…");},"Create project",w=>Click(Find(w,"Cancel")));
             Dialog(()=>Menu("File","New project…"),"Create project",w=>Click(Find(w,"Cancel")));
@@ -1502,7 +1640,22 @@ public partial class Shell
             Pump(wait);wait.Result.Dispose();
             Assert(attempts==2 && busyStates.SequenceEqual(new[]{true,false}),"Wait for Basalt before starting response");
             s.testInference=null;s.useBasalt=false;
-            Click(Find(s.Root,"Minimise"));Assert(s.WindowState==WindowState.Minimized,"Minimise");
+            using var tray=new System.Windows.Forms.NotifyIcon();
+            s.TaskTray(tray);
+            s.ShowInTaskbar=true;
+            Assert(!s.library.TrayMinimise,"Taskbar is the default for a new workspace");
+            Click(Find(s.Root,"Minimise"));
+            Assert(s.WindowState==WindowState.Minimized && s.ShowInTaskbar,"Minimise keeps LocDex on the taskbar");
+            s.WindowState=WindowState.Normal;s.UpdateLayout();
+            s.Page("General");Setting("Minimise to tray");Click(s.ReturnButton);
+            Click(Find(s.Root,"Minimise"));
+            Assert(s.WindowState==WindowState.Minimized && !s.ShowInTaskbar,"Opt-in tray mode hides the taskbar button");
+            s.OpenFromTray();s.UpdateLayout();
+            Assert(s.WindowState==WindowState.Normal && s.ShowInTaskbar,"Tray restore brings back the taskbar button");
+            s.Page("General");Setting("Minimise to tray");Click(s.ReturnButton);
+            Click(Find(s.Root,"Minimise"));
+            Assert(s.ShowInTaskbar && !System.Text.Json.JsonSerializer.Deserialize<Library>(File.ReadAllText(data))!.TrayMinimise,
+                "Switching back to the taskbar persists");
             s.WindowState=WindowState.Normal;s.UpdateLayout();
             var spare=new Shell(Path.Combine(dir.FullName,"spare.json")){Opacity=0,ShowActivated=false,ShowInTaskbar=false};
             spare.Show();Click(Find(spare.MenuBar,"File"));Click(Find(spare.flyout!.Child,"Exit"));Assert(!spare.IsVisible,"File exit");

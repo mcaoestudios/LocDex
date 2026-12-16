@@ -6,12 +6,13 @@
     <ApplicationIcon>Assets\LocDex.ico</ApplicationIcon>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.24.1</Version>
+    <Version>0.25.0</Version>
     <Product>LocDex</Product>
     <Company>LocDex</Company>
     <Description>Local AI desktop workspace</Description>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets/LocDex.png" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.2" GeneratePathProperty="true" ExcludeAssets="all" />
     <None Include="$(PkgMicrosoft_ML_OnnxRuntime)/runtimes/win-x64/native/*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets/Kokoro/**/*" CopyToOutputDirectory="PreserveNewest" />

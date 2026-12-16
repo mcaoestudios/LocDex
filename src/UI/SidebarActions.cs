@@ -23,7 +23,7 @@ public partial class Shell
         if(chats.Any(BusyChat) || (copying && Current.Folder==key))
         {desktop.Notice(this,"Finish the active request before archiving these chats.","Archive chats");return;}
         if(!desktop.Confirm(this,$"Archive {chats.Length} chats in “{NameOf(key)}”? You can restore them in Settings → Archived chats.","Archive chats"))return;
-        foreach(var chat in chats)chat.Archived=true;
+        foreach(var chat in chats){chat.AllowWebForChat=false;chat.Archived=true;}
         if(!Save()){foreach(var chat in chats)chat.Archived=false;return;}
         if(chats.Contains(Current))New(key);
         RefreshHistory();
@@ -35,6 +35,7 @@ public partial class Shell
         if(BusyChat(chat) || copying){desktop.Notice(this,"Finish the active request before moving this chat.","Move to project");return;}
         if(chat.General && !desktop.Confirm(this,$"Move this chat to “{NameOf(key)}” in LocDex Code? Project tools will be available for future requests.","Move to project"))return;
         var prior=(chat.Folder,chat.General,chat.SidebarOrder);
+        chat.AllowWebForChat=false;
         chat.Folder=key;
         chat.General=false;
         chat.SidebarOrder=null;

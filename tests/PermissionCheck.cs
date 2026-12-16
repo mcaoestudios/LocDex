@@ -35,7 +35,7 @@ public partial class Shell
         check(read.ok && read.output.Trim()=="Exit 0\nnew" && adapter.approvals==before,"Sandbox command without prompts");
         check(!(await Write(outside,"deny")).ok && !File.Exists(outside) && adapter.approvals==before+1,"Ask denies outside edit");
         check(!(await Run(script,true)).ok && !File.Exists(marker),"Ask denies unrestricted command");
-        check(!(await Act("fetch_url",new {url="https://example.invalid/"})).ok && adapter.approvals==before+3,"Internet request denied before connection");
+        check(!(await Act("fetch_url",new {url="https://example.invalid/"})).ok && adapter.approvals==before+(s.library.AllowResearchRequests?3:2),"Internet request denied before connection");
         adapter.yes=true;
         check((await Write(outside,"approved")).ok && File.ReadAllText(outside)=="approved","One-time external edit");
         s.SetAccess(1);

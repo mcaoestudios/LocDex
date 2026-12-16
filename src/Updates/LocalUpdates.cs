@@ -69,8 +69,10 @@ public partial class Shell
         finally{checkingRelease=false;}
     }
     void UpdateOptions(){
+        SettingsHeading("Online updates");
         Option("GitHub releases","Check mcaoestudios/LocDex for an update. Downloads require approval and SHA-256 verification.","Check GitHub",()=>_=CheckGitHub(false));
         ToggleOption("Check GitHub on startup","Contact GitHub when LocDex opens. No workspace data is included.",library.CheckGitHub,()=>library.CheckGitHub=!library.CheckGitHub);
+        SettingsHeading("Local installer");
         Option("Local updates",library.ReleaseFolder==""?"Choose a local folder containing LocDex-Setup-x64.exe. Version checks never run the installer.":library.ReleaseFolder,"Choose folder…",()=>{
             var path=desktop.PickFolders(this,new OpenFolderDialog{Title="LocDex installer folder"}).FirstOrDefault();
             if(path==null)return;

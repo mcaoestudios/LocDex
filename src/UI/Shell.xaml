@@ -61,11 +61,19 @@
   <Grid.ColumnDefinitions><ColumnDefinition x:Name="Rail" Width="260"/><ColumnDefinition/></Grid.ColumnDefinitions>
   <DockPanel Background="#131313" x:Name="Sidebar" LastChildFill="True">
    <Border Height="48" DockPanel.Dock="Top"/>
-   <Button DockPanel.Dock="Bottom" Margin="8,4,8,10" Height="42" HorizontalContentAlignment="Left" Click="ProfileMenu">
-    <StackPanel Orientation="Horizontal">
-     <Border x:Name="Avatar" CornerRadius="14" Background="#625095" Width="28" Height="28"><TextBlock Text="L" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/></Border>
-     <TextBlock Text="LocDex" Margin="10,0" VerticalAlignment="Center"/><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE70D;" FontSize="11" VerticalAlignment="Center"/>
-    </StackPanel>
+   <Button x:Name="ProfileButton" DockPanel.Dock="Bottom" Margin="8,4,8,10" Height="48" HorizontalContentAlignment="Stretch"
+           AutomationProperties.Name="LocDex" ToolTip="Local workspace menu" Click="ProfileMenu">
+    <DockPanel>
+     <Border x:Name="Avatar" CornerRadius="15" Background="#625095" Width="30" Height="30" VerticalAlignment="Center">
+      <TextBlock Text="L" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
+     </Border>
+     <TextBlock DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons" Text="&#xE70E;" FontSize="11"
+                Foreground="{StaticResource Muted}" Margin="6,0,3,0" VerticalAlignment="Center"/>
+     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+      <TextBlock Text="LocDex" FontWeight="SemiBold"/>
+      <TextBlock Text="Local workspace" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+     </StackPanel>
+    </DockPanel>
    </Button>
    <StackPanel DockPanel.Dock="Top" Margin="8,0">
     <Button x:Name="ModePicker" Click="ModeMenu" ToolTip="Switch mode" Margin="0,0,0,6" HorizontalContentAlignment="Stretch">
@@ -287,6 +295,7 @@
        </Button>
        <Button DockPanel.Dock="Right" x:Name="DictateButton" Style="{StaticResource Icon}" Content="&#xE720;" ToolTip="Dictate (Ctrl+Shift+D)" Click="DictateClick" AutomationProperties.Name="Dictate"/>
        <Button x:Name="EnginePower" DockPanel.Dock="Left" Click="EngineClick" Content="Start AI" Padding="7,0" ToolTip="Start AI" Foreground="{StaticResource Muted}"/>
+       <Button x:Name="ExternalStop" DockPanel.Dock="Left" Click="StopExternalClick" Content="Stop AI" Padding="7,0" Visibility="Collapsed" Foreground="#FF8484"/>
        <Button x:Name="ModelButton" MaxWidth="205" Content="No model  &#x2304;" ToolTip="Model status" Click="Model" Foreground="{StaticResource Muted}"/>
       </DockPanel>
      </StackPanel>
@@ -299,7 +308,16 @@
      <Button x:Name="Access" Click="AccessMenu" FontSize="12" Foreground="{StaticResource Muted}" ToolTip="Project permissions">
       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xEA18;" Margin="0,2,6,0"/><TextBlock x:Name="AccessText"/><TextBlock FontFamily="Segoe Fluent Icons" FontSize="10" Margin="6,4,0,0" Text="&#xE70D;"/></StackPanel>
      </Button>
-     <Button x:Name="WebButton" Click="BrowserSettings" FontSize="12" ToolTip="AI browser permissions"/>
+     <Button x:Name="WebButton" Click="BrowserSettings" FontSize="12" ToolTip="AI browser permissions">
+      <Button.ContentTemplate>
+       <DataTemplate>
+        <StackPanel Orientation="Horizontal">
+         <TextBlock Text="{Binding}"/>
+         <TextBlock FontFamily="Segoe Fluent Icons" FontSize="10" Margin="6,4,0,0" Text="&#xE70D;"/>
+        </StackPanel>
+       </DataTemplate>
+      </Button.ContentTemplate>
+     </Button>
      <Button x:Name="LocalButton" Click="LocationMenu" ToolTip="Choose where to run this chat" FontSize="12" Foreground="{StaticResource Muted}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE7F8;" Margin="0,2,6,0"/><TextBlock Text="Local"/></StackPanel></Button>
      <Button x:Name="FolderButton" Click="Pick" FontSize="12" Foreground="{StaticResource Muted}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" Margin="0,2,6,0"/><TextBlock x:Name="Folder" MaxWidth="260" TextTrimming="CharacterEllipsis"/></StackPanel></Button>
     </DockPanel>

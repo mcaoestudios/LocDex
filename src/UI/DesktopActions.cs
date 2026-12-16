@@ -16,6 +16,34 @@ internal class DesktopActions
         dialog.ShowDialog(owner)==true ? dialog.FileName : null;
     public virtual bool Confirm(Window owner,string message,string title) =>
         Shell.ShowMessage(owner,message,title,confirm:true);
+    public virtual ResearchDecision ApproveResearch(Window owner,string request,CancellationToken ct,bool askTabs)
+    {
+        var dialog=new Window {Owner=owner,Title="Allow web research?",Width=530,SizeToContent=SizeToContent.Height,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
+        var body=new StackPanel();
+        body.Children.Add(new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new(0,8,0,12),
+            Text="For this reply, the model can send search queries and read HTTPS pages across websites. Providers receive queries and websites receive page requests. This grants no access to PowerShell, files or desktop controls."});
+        body.Children.Add(new TextBox {Text=request,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=135,Margin=new(0,0,0,16)});
+        var tabs=new CheckBox {Content="Show follow-up pages in tabs",Foreground=System.Windows.Media.Brushes.White,Margin=new(0,0,0,16)};
+        if(askTabs)body.Children.Add(tabs);
+        var buttons=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+        var scope=ResearchScope.Deny;
+        Button Choice(string label,ResearchScope value)
+        {
+            var button=new Button {Content=label,MinWidth=72,Margin=new(6,0,0,0)};
+            button.Click+=(_,_)=>{scope=value;dialog.DialogResult=value!=ResearchScope.Deny;};
+            buttons.Children.Add(button);
+            return button;
+        }
+        var deny=Choice("Deny",ResearchScope.Deny);
+        Choice("Allow once",ResearchScope.Once);
+        Choice("Allow for this reply",ResearchScope.Reply).Background=System.Windows.Media.Brushes.DimGray;
+        body.Children.Add(buttons);
+        Shell.StyleDialog(dialog,body);
+        dialog.Loaded+=(_,_)=>deny.Focus();
+        return ((Shell)owner).ShowApproval(dialog,ct)?new(scope,tabs.IsChecked==true):new(ResearchScope.Deny);
+    }
     public virtual bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,bool computerTask=false)
     {
         var dialog=new Window {Owner=owner,Title=computerTask?"Allow computer use for this task?":"Allow this project action?",Width=530,SizeToContent=SizeToContent.Height,

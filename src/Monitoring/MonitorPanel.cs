@@ -110,13 +110,16 @@ public partial class Shell
         model.FontWeight=FontWeights.Medium;
         stack.Children.Add(model);
         Metric("Status","state");
-        stack.Children.Add(EngineControls());
+        stack.Children.Add(EngineControls(monitor:true));
         var espRow=new DockPanel{Margin=new(0,2,0,2)};
         monitorEsp=EspButton();
         DockPanel.SetDock(monitorEsp,Dock.Right);
         espRow.Children.Add(monitorEsp);
         espRow.Children.Add(Text("ESP",null,true));
         stack.Children.Add(espRow);
+        monitorEspHint=new TextBlock{FontSize=12,Foreground=Paint("#AAAAAA"),TextWrapping=TextWrapping.Wrap,
+            Margin=new(0,0,0,6),Visibility=Visibility.Collapsed};
+        stack.Children.Add(monitorEspHint);
         Metric("Session tokens","tokens");
         TableRow("Jobs",null);
         TableRow("Today","today");
@@ -182,10 +185,13 @@ public partial class Shell
             {
                 try
                 {
-                    int revision=espRevision;
+                    int revision=espRevision,engineRevision=connectionRevision;
                     var sample=await Task.Run(()=>reader.Read(ct),ct);
                     if(ct.IsCancellationRequested)break;
-                    if(revision==espRevision && !espSaving)SetEsp(sample.Esp);
+                    if(revision==espRevision && engineRevision==connectionRevision && !espSaving){
+                        SetEsp(sample.Esp);
+                        ObserveEngine(sample.EngineOnline,engineRevision);
+                    }
                     SessionMetrics(sample.Values);
                     foreach(var (key,label) in monitorLabels)
                     {

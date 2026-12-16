@@ -47,10 +47,10 @@ public partial class Shell
         flyout = null;
     }
 
-    void Popup(object sender, IEnumerable<(string label, Action? action)> options, string? caption = null)
+    void Popup(object sender, IEnumerable<(string label, Action? action)> options, string? caption = null, bool profile = false)
     {
         Dismiss();
-        var list = new StackPanel { MinWidth = 252, MaxWidth = 340 };
+        var list = new StackPanel { MinWidth = profile ? 230 : 252, MaxWidth = 340 };
         if (caption != null) list.Children.Add(new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap,
             FontSize = 12, Margin = new(9,6,9,9), Foreground = Paint("#ACACAC") });
         foreach (var (label, action) in options)
@@ -64,32 +64,41 @@ public partial class Shell
             var panel = new DockPanel();
             if (parts.Length > 1)
             {
-                var shortcut = new TextBlock { Text = parts[1], Foreground = Paint("#AAAAAA"), Margin = new(20,1,0,0), FontSize = 12 };
+                var shortcut = new TextBlock { Text = parts[1], Foreground = Paint("#AAAAAA"), Margin = new(16,0,0,0),
+                    FontSize = 12, VerticalAlignment=VerticalAlignment.Center };
                 DockPanel.SetDock(shortcut,Dock.Right);
                 panel.Children.Add(shortcut);
             }
-            string icon=parts[0] switch {
+            string icon=profile ? Pages.First(p=>p.title==(parts[0]=="Settings…"?"General":parts[0])).icon : parts[0] switch {
                 "New chat"=>"\uE70F","New project…" or "Add folder"=>"\uE8F4","Open folder…" or "Choose project…"=>"\uE8B7",
                 "Add photos…"=>"\uE91B","Attach files…" or "Add photos & files…"=>"\uE723","Paste picture"=>"\uE77F","Browser permissions…"=>"\uE774",
                 "Code"=>"\uE943","Chat"=>"\uE8BD","Settings…" or "Permission settings…"=>"\uE713",
+                "Allow for this chat"=>"\uE774","Ask for approval" or "Use project permissions"=>"\uEA18",
                 "Pin" or "Pin chat"=>"\uE718","Unpin" or "Unpin chat"=>"\uE77A",
                 "Edit project…" or "Rename…"=>"\uE70F","Share chat…" or "Share…"=>"\uE72D","Archive chat"=>"\uE7B8","Delete chat"=>"\uE74D",
                 "New tab"=>"\uE710","Keyboard shortcuts"=>"\uE765","Help"=>"\uE897",_=>""
             };
             if (icon.Length>0) panel.Children.Add(new TextBlock {FontFamily=new("Segoe Fluent Icons"),Text=icon,
-                Width=26,VerticalAlignment=VerticalAlignment.Center,FontSize=15});
-            panel.Children.Add(new TextBlock { Text = parts[0], TextTrimming = TextTrimming.CharacterEllipsis });
+                Width=16,Margin=new(0,0,10,0),TextAlignment=TextAlignment.Center,VerticalAlignment=VerticalAlignment.Center,FontSize=15});
+            panel.Children.Add(new TextBlock { Text = parts[0], VerticalAlignment=VerticalAlignment.Center,TextTrimming = TextTrimming.CharacterEllipsis });
             var item = new Button { Content = panel, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 IsEnabled = action != null, Style = (Style)FindResource(typeof(Button)) };
-            if(parts[0]=="Delete chat")item.Foreground=Paint("#FF8188");
+            if(profile)
+            {
+                item.Height=34;
+                item.FontSize=14;
+                System.Windows.Automation.AutomationProperties.SetName(item,parts[0]);
+                if(parts.Length>1)System.Windows.Automation.AutomationProperties.SetAcceleratorKey(item,parts[1]);
+            }
+            if(parts[0] is "Delete chat" or "Stop AI")item.Foreground=Paint("#FF8188");
             item.Click += (_,_) => { Dismiss(); action?.Invoke(); };
             list.Children.Add(item);
         }
-        ShowPicker((UIElement)sender,list);
+        ShowPicker((UIElement)sender,list,profile?PlacementMode.Top:PlacementMode.Bottom);
         list.Children.OfType<Button>().FirstOrDefault(b => b.IsEnabled)?.Focus();
     }
 
-    void ShowPicker(UIElement sender,StackPanel list)
+    void ShowPicker(UIElement sender,StackPanel list,PlacementMode placement=PlacementMode.Bottom)
     {
         var surface = new Border { Background = Paint("#252525"), BorderBrush = Paint("#414141"),
             BorderThickness = new(1), CornerRadius = new(13), Padding = new(6),
@@ -107,7 +116,8 @@ public partial class Shell
                 e.Handled = true;
             }
         };
-        flyout = new Popup { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom,
+        flyout = new Popup { PlacementTarget = (UIElement)sender, Placement = placement,
+            VerticalOffset=placement==PlacementMode.Top?-4:0,
             AllowsTransparency = true, StaysOpen = false, Child = surface, IsOpen = true };
     }
 
@@ -191,8 +201,8 @@ public partial class Shell
 
     void ProfileMenu(object sender, RoutedEventArgs e) => Popup(sender, [
         ("Settings…\tCtrl+,", () => Page("General")), ("Personalization", () => Page("Personalization")),
-        ("Usage", () => Page("Usage")), ("Archived chats",()=>Page("Archived chats")), ("Keyboard shortcuts", () => Page("Keyboard shortcuts")),
-        ("-",null), ("Help\tF1", () => Page("Help")), ("About LocDex", () => Page("About LocDex"))], "LocDex  ·  Local workspace");
+        ("Usage", () => Page("Usage")), ("Archived chats",()=>Page("Archived chats")), ("Keyboard shortcuts\tCtrl+/", () => Page("Keyboard shortcuts")),
+        ("-",null), ("Help\tF1", () => Page("Help")), ("About LocDex", () => Page("About LocDex"))],profile:true);
     void AddMenu(object sender,RoutedEventArgs e)
     {
         var items=new List<(string,Action?)>();
@@ -203,11 +213,11 @@ public partial class Shell
             items.Add((Current.General?"Add photos & files…\tCtrl+U":"Attach files…\tCtrl+U",()=>Browse(false)));
             items.Add(("Paste picture",()=>PastePicture(true)));
         }
-        else items.Add(("Enable attachments…",()=>Page("Permissions")));
+        else items.Add(("Enable attachments…",()=>Page(ChatSettings)));
         if (library.Instructions.Length>0) items.Add(("Insert custom instructions",()=>{
             Prompt.SelectedText=library.Instructions+"\n"; Prompt.Focus();
         }));
-        items.Add(("Browser permissions…",()=>Page("Permissions")));
+        items.Add(("Browser permissions…",()=>Page(WebSettings)));
         if (!Current.General)
         {
             items.Add(("Choose project…",()=>Pick(sender,e)));
@@ -235,7 +245,7 @@ public partial class Shell
         items.Add(("-",null));
         if(accessMode==0)
             items.Add(("Remember my choice"+(rememberScope!=null?"\t✓":""),ToggleRemember));
-        items.Add(("Permission settings…", () => Page("Permissions")));
+        items.Add(("Permission settings…", () => Page(AgentSettings)));
         Popup(sender, items, Policies[accessMode]);
     }
     WindowState? beforeScreen;

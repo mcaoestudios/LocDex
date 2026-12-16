@@ -58,7 +58,7 @@ public partial class Shell
     string Primary(string key) => library.Details.TryGetValue(key,out var info) ? info.Folders[0] : key;
     void Archive(Chat chat)
     {
-        Change(()=>chat.Archived=true);
+        Change(()=>{chat.AllowWebForChat=false;chat.Archived=true;});
         if(chat==Current) NewCurrent();
 
         UpdateNavigation();

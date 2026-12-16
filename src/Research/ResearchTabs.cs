@@ -12,6 +12,21 @@ public partial class Shell
     ContentPage? beforeResearch;
     bool openedPane;
 
+    void FinishBrowsing()
+    {
+        if(researchChat==null || Current!=researchChat)return;
+        Active(researchChat.Turns)?.FinishResearch?.Invoke();
+        EndResearch();
+    }
+
+    void ResearchWaiting(Chat chat,bool waiting)
+    {
+        if(Active(chat.Turns) is not {} job || job.Stopped)return;
+        job.Status=waiting?"Waiting for website":"Running";
+        job.Work?.Website(waiting,ShowResearch,FinishBrowsing);
+        StatusChanged();
+    }
+
     void ShowResearch()
     {
         if(research==null || !ReferenceEquals(Current,researchChat))throw new InvalidOperationException();
@@ -32,6 +47,7 @@ public partial class Shell
     void EndResearch()
     {
         if(research==null)return;
+        if(researchChat!=null && research.IsWaiting)ResearchWaiting(researchChat,false);
         if(researchChat!=null && panes.TryGetValue(researchChat,out var state) && researchPage!=null)
         {
             var selected=state.Items.ElementAtOrDefault(state.Index);
@@ -51,7 +67,7 @@ public partial class Shell
         if(position>=0)DrawTabs();
     }
 
-    async Task<WebResult> Browse(Chat chat,string tool,string value,CancellationToken ct)
+    async Task<WebResult> Browse(Chat chat,string tool,string value,CancellationToken ct,bool? showTabs=null)
     {
         ct.ThrowIfCancellationRequested();
         if(!ReferenceEquals(chat,Current) || !library.AllowResearchRequests)throw new InvalidOperationException();
@@ -64,11 +80,12 @@ public partial class Shell
             }
             researchChat=chat;
             research=new ResearchView {Visibility=Visibility.Hidden,ShowPage=ShowResearch,
+                Waiting=waiting=>ResearchWaiting(chat,waiting),
                 Activity=message=>Active(chat.Turns)?.Work?.Activity(message)};
             Root.Children.Add(research);
         }
         if(++visits==2 && researchPage==null && (library.LongResearch=="Show tabs" ||
-            library.LongResearch=="Ask" && AskResearchView()))
+            library.LongResearch=="Ask" && (showTabs??AskResearchView())))
             ShowResearch();
         ct.ThrowIfCancellationRequested();
         Active(chat.Turns)?.Work?.Activity(tool+" · "+value);

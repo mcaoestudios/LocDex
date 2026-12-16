@@ -16,7 +16,7 @@ public partial class Shell
     {
         if(Current.Temporary){desktop.Notice(this,"Temporary chats are text only.","Temporary chat");return false;}
         if (library.AllowFiles) return true;
-        desktop.Notice(this,"Enable file attachments in Settings → Permissions.","Attachments disabled");
+        desktop.Notice(this,"Enable file attachments in Settings → Chat & files.","Attachments disabled");
         return false;
     }
     void Attach(object sender,RoutedEventArgs e) => Browse(false);
@@ -149,7 +149,7 @@ public partial class Shell
         var job=Active(Current.Turns);
         bool stop=ShowStop(job,Prompt,pending);
         ShowQueue(new(Current),QueuedMessages);
-        Send.IsEnabled = job!=null || (!connecting && (!string.IsNullOrWhiteSpace(Prompt.Text) || pending.Count>0));
+        Send.IsEnabled = job!=null || (!connecting && !stoppingEngine && (!string.IsNullOrWhiteSpace(Prompt.Text) || pending.Count>0));
         if(SendGlyph!=null)SendGlyph.Text=stop?"\uE71A":"\uE74A";
         Send.ToolTip=stop?"Stop generation":job!=null?"Send follow-up":NeedsControl(Prompt.Text)?"Send (Ctrl+Enter)":"Send (Enter)";
     }

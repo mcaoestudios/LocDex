@@ -6,6 +6,43 @@ namespace LocDex;
 
 public partial class Shell
 {
+#if FLOW_TEST
+    static int CheckStartupLogo(Application app)
+    {
+        var scratch=Directory.CreateTempSubdirectory("LocDex-splash-");
+        int frames=0;
+        bool transparent=false,opened=false;
+        double elapsed=0;
+        app.Startup+=(_,_)=>{app.MainWindow.Opacity=0;app.MainWindow.ShowActivated=false;};
+        try{
+            int code=RunWithLogo(app,()=>{
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                var splash=app.MainWindow;
+                frames++;
+                splash.Closed+=(_,_)=>elapsed=watch.Elapsed.TotalSeconds;
+                var logo=(System.Windows.Controls.Image)splash.Content;
+                var image=new System.Windows.Media.Imaging.RenderTargetBitmap(208,208,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+                image.Render(logo);
+                var pixels=new byte[208*208*4];
+                image.CopyPixels(pixels,208*4,0);
+                byte Alpha(int x,int y)=>pixels[4*(y*208+x)+3];
+                transparent=splash.IsVisible && !splash.ShowInTaskbar && splash.AllowsTransparency &&
+                    splash.WindowStyle==WindowStyle.None && splash.WindowStartupLocation==WindowStartupLocation.CenterScreen &&
+                    splash.Background==System.Windows.Media.Brushes.Transparent && Alpha(0,0)==0 && Alpha(105,100)==0 &&
+                    Alpha(32,104)==255 && Alpha(186,104)==255;
+                var shell=new Shell(Path.Combine(scratch.FullName,"workspace.json")){Opacity=0,ShowActivated=false,ShowInTaskbar=false};
+                shell.ContentRendered+=(_,_)=>{
+                    opened=app.MainWindow==shell && shell.IsVisible && !splash.IsVisible && app.Windows.Count==1;
+                    shell.Close();
+                };
+                return shell;
+            });
+            Console.WriteLine($"Startup logo · frames {frames}, transparent {transparent}, visible {elapsed:F3}s, workspace opened {opened}");
+            return code==0 && frames==1 && transparent && opened && elapsed is >=2.95 and <3.6?0:1;
+        }finally{scratch.Delete(true);}
+    }
+#endif
+
     static int MeasureIdle(Application app)
     {
         var scratch=Directory.CreateTempSubdirectory("LocDex-idle-");
@@ -162,7 +199,7 @@ public partial class Shell
             restored.Query.Text = "SECOND";
             Require(restored.Results.Children.Count == 1,"Match");
             restored.CloseSearch(restored,new());
-            foreach (var (_,title) in Pages)
+            foreach (var (_,_,title,_) in Pages)
             {
                 shell.Page(title);
                 Layout(1220,800);
@@ -180,7 +217,7 @@ public partial class Shell
                     shell.Avatar.Background.ToString()==Paint(hex).ToString() &&
                     shell.Prompt.SelectionBrush==shell.Avatar.Background,"Accent "+name);
             }
-            shell.Page("Permissions");
+            shell.Page(AgentSettings);
             shell.accessChat=shell.Current; shell.accessRoot=shell.Primary(shell.Current.Folder); shell.accessMode=2; shell.RefreshAccess();
             Require(shell.AccessText.Text=="Full access","Access indicator");
             shell.Change(() => { shell.library.CtrlEnter=true; shell.library.Indicators=false; });
@@ -208,7 +245,7 @@ public partial class Shell
             shell.SwitchMode(true);
             Require(shell.Current.General && shell.History.Children.Count==0 && shell.Prompt.Text=="","Separate Chat");
             Require(!shell.library.AllowAutomationRequests && !shell.library.AllowResearchRequests,"Browser defaults");
-            shell.Page("Permissions");
+            shell.Page(WebSettings);
             var research = shell.PageBody.Children.OfType<System.Windows.Controls.Border>()
                 .SelectMany(border=>((System.Windows.Controls.DockPanel)border.Child).Children.OfType<System.Windows.Controls.Button>())
                 .First(b=>b.ToolTip?.ToString()?.StartsWith("Web research")==true);

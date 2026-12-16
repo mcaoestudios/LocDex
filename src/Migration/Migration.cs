@@ -47,8 +47,7 @@ public partial class Shell
     void MigrationOptions()
     {
         Option(PolicyPage,library.MigrationDefaults.Mode+" by default · Manage global permissions and individual projects.","Manage",()=>{policyScope="";Page(PolicyPage);});
-        HistorySyncSettings();
-        Option("History sources","Choose a folder to use its history immediately. Use Live project access to review projects before saving a copy. Connect a trusted working folder under Migration permissions.");
+        SettingsHeading("History sources");
         foreach(string source in ImportSources){
             bool local=CodeHistory(source);
             string? home=local?HistoryHome(source):null;
@@ -85,6 +84,8 @@ public partial class Shell
             Option(source,local?count:info+"\n"+count,extra:actions);
             RemovalOptions(source);
         }
+        SettingsHeading("Sync and refresh");
+        HistorySyncSettings();
     }
 
     async Task ImportHistory(string source,string? selected=null,bool chooseFolder=false,bool fromPicker=false)

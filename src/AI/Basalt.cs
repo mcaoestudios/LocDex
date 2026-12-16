@@ -1,12 +1,13 @@
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
 namespace LocDex;
 
-internal record EspState(string Model,bool Enabled);
+internal record EspState(string Model,bool? Enabled,bool ChangesRefusals=false,string? Vector=null);
 
 internal record ModelState(string Name,int Context,bool Loaded,bool Loading,bool Images,bool? Tools=null,bool? Reasoning=null);
 public record TokenStats(int Prompt,int Generated,int Cached,int Limit);
@@ -31,30 +32,52 @@ internal static partial class Basalt
     static async Task<JsonElement> Get(string path,CancellationToken ct)
         => await http.GetFromJsonAsync<JsonElement>(path,ct).ConfigureAwait(false);
 
-    internal static EspState? ParseEsp(JsonElement h)
+    internal static bool Online(JsonElement h)=>h.ValueKind==JsonValueKind.Object &&
+        h.TryGetProperty("service",out var service) && service.ValueKind==JsonValueKind.String && service.ValueEquals(Service) &&
+        h.TryGetProperty("status",out var status) && status.ValueKind==JsonValueKind.String && status.ValueEquals("ok");
+
+    internal static bool Refused(HttpRequestException e)=>e.InnerException is SocketException {SocketErrorCode:SocketError.ConnectionRefused};
+
+    internal static EspState? ParseEsp(JsonElement h,JsonElement metrics=default)
     {
-        if(h.ValueKind!=JsonValueKind.Object || !h.TryGetProperty("service",out var service) || service.ValueKind!=JsonValueKind.String || !service.ValueEquals(Service) ||
-           !h.TryGetProperty("status",out var status) || status.ValueKind!=JsonValueKind.String || !status.ValueEquals("ok") ||
+        if(!Online(h) ||
            !h.TryGetProperty("model",out var model) || model.ValueKind!=JsonValueKind.String || string.IsNullOrWhiteSpace(model.GetString()) ||
-           !h.TryGetProperty("esp",out var state) || state.ValueKind is not (JsonValueKind.True or JsonValueKind.False))return null;
-        return new(model.GetString()!,state.GetBoolean());
+           !h.TryGetProperty("loaded",out var loaded) || loaded.ValueKind!=JsonValueKind.True ||
+           h.TryGetProperty("loading",out var loading) && loading.ValueKind==JsonValueKind.True)return null;
+        string name=model.GetString()!;
+        bool qwen=EspProfile.Matches(name);
+        if(h.TryGetProperty("esp",out var state) && state.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            return new(name,state.GetBoolean(),qwen || h.TryGetProperty("esp_changes_refusals",out var flag) && flag.ValueKind==JsonValueKind.True);
+        if(qwen && metrics.ValueKind==JsonValueKind.Object && metrics.TryGetProperty("engine",out var e) &&
+           e.ValueKind==JsonValueKind.Object && e.TryGetProperty("model",out var id) && id.ValueKind==JsonValueKind.String &&
+           id.ValueEquals(name) && e.TryGetProperty("cvec",out var vector) && vector.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+            return new(name,null,true,vector.ToString());
+        return new(name,null,qwen);
     }
 
-    internal static async Task<EspState?> Esp(CancellationToken ct,EspState? change=null,HttpClient? client=null)
+    internal static async Task<EspState?> Esp(CancellationToken ct,EspState? change=null,HttpClient? client=null,Action<bool>? availability=null)
     {
         client??=http;
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        // Windows can take just over two seconds to report a refused loopback connection.
+        timeout.CancelAfter(TimeSpan.FromSeconds(availability==null?2:3));
         var token=timeout.Token;
         try{
-            var live=ParseEsp(await client.GetFromJsonAsync<JsonElement>("health",token).ConfigureAwait(false));
-            // Basalt targets the currently displayed model. Reject a stale click before sending a change.
-            if(change==null || live!=change)return live;
-            using var response=await client.PostAsJsonAsync("api/esp",new {esp=!change.Enabled},token).ConfigureAwait(false);
+            JsonElement h;
+            try{h=await client.GetFromJsonAsync<JsonElement>("health",token).ConfigureAwait(false);}
+            catch(HttpRequestException ex) when(Refused(ex)){availability?.Invoke(false);return null;}
+            if(Online(h))availability?.Invoke(true);
+            var live=ParseEsp(h);
+            if(live is {Enabled:null,ChangesRefusals:true}){
+                using var responseMetrics=await client.GetAsync("metrics",token).ConfigureAwait(false);
+                if(responseMetrics.IsSuccessStatusCode)
+                    live=ParseEsp(h,await responseMetrics.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(false));
+            }
+            if(change==null || live!=change || change.Enabled is not bool enabled)return live;
+            using var response=await client.PostAsJsonAsync("api/esp",new {esp=!enabled,model=change.Model},token).ConfigureAwait(false);
             if(!response.IsSuccessStatusCode)return null;
-            var saved=await response.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(false);
-            return saved.ValueKind==JsonValueKind.Object && saved.TryGetProperty("esp",out var state) &&
-                state.ValueKind is JsonValueKind.True or JsonValueKind.False?new(change.Model,state.GetBoolean()):null;
+            // Read back the shared state and warning for the active model.
+            return ParseEsp(await client.GetFromJsonAsync<JsonElement>("health",token).ConfigureAwait(false));
         }catch(Exception e) when(e is HttpRequestException or IOException or OperationCanceledException or JsonException){return null;}
     }
 
@@ -163,6 +186,7 @@ internal static partial class Basalt
         }
         if(skipped>0)compacted?.Invoke(skipped);
         var history=(await Messages(input,root,allowFiles,h.Images,ct)).ToList();
+        if(tools?.Browser!=null)history.Insert(0,new {role="system",content=ResearchRequest.Guidance});
         if(tools!=null)tools.Vision=h.Images;
         var available=tools?.AvailableTools;
         for(int round=0;;)
@@ -171,10 +195,11 @@ internal static partial class Basalt
             using var stream=CancellationTokenSource.CreateLinkedTokenSource(ct);
             if(steering?.Begin(stream) is {Length:>0} redirects){
                 tools?.Steer(redirects[^1].Text);
+                available=tools?.AvailableTools;
                 history.AddRange(await Messages(redirects,root,allowFiles,h.Images,ct));
             }
-            bool regular=tools!=null && round<4 && tools.Events.Count<6;
-            bool desktopOnly=!regular && tools?.ComputerActive==true && tools.Events.Count<16;
+            bool regular=tools!=null && !tools.ResearchClosed && round<4 && tools.Events.Count<6;
+            bool desktopOnly=!regular && tools is {ComputerActive:true,ResearchClosed:false} && tools.Events.Count<16;
             bool enabled=regular || desktopOnly;
             var calls=new SortedDictionary<int,Call>();
             var text=new StringBuilder();

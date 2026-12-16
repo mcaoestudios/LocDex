@@ -59,7 +59,6 @@ public partial class Shell
 
     void LearningOptions(string scope)
     {
-        Option("Automatic memory folder",memoryRoot,memoryError??"This PC");
         ToggleOption("Learn from project chats","After successful replies, keep short rules and preferences from your own new messages, such as “We use .NET 10.” Up to 40 per project. Turning this off pauses recall and learning.",
             library.LearningProjects.Contains(scope),()=>{
                 if(!library.LearningProjects.Remove(scope))library.LearningProjects.Add(scope);

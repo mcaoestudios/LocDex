@@ -19,6 +19,7 @@ public partial class Shell
         public readonly Stopwatch Clock=Stopwatch.StartNew();
         public readonly TextBox Reply=ChatMessage("");
         public WorkPanel? Work;
+        public Action? FinishResearch;
         public string Status="Running";
         public string Label=>Chat.Title+(Turns==Chat.Turns?"":" · Side chat");
         public readonly List<string> Activity=[];

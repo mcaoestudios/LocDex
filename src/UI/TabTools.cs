@@ -101,7 +101,7 @@ public partial class Shell
         }
         else if(page.Tool=="Files")
         {
-            if(!library.AllowFiles)return Row("\uE774","Enable attachments",()=>Page("Permissions"));
+            if(!library.AllowFiles)return Row("\uE774","Enable attachments",()=>Page(ChatSettings));
             var list=new StackPanel();
             body.Children.Add(new ScrollViewer {Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             Command("Open file…",()=>Launch(page,"Open file…"));

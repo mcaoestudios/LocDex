@@ -54,6 +54,41 @@ public partial class Shell
                 if(window.PageTitle.Text!=page)throw new InvalidDataException(page);
             }
             if(!window.Save() || !File.Exists(data))throw new IOException("New workspace not saved");
+            var desktop=new TestDesktop{yes=false};
+            window.desktop=desktop;
+            var folders=Path.Combine(user,"LocDex.backends.txt");
+            var basalt=Path.Combine(user,"Portable Basalt");
+            var strata=Path.Combine(user,"Portable Strata");
+            var bin=Directory.CreateDirectory(Path.Combine(basalt,"0.7.2","bin"));
+            var exe=Path.Combine(bin.FullName,"basalt.exe");
+            File.WriteAllText(exe,"fixture");
+            var strataRoot=Directory.CreateDirectory(Path.Combine(strata,"Strata-0.2.12")).FullName;
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(strataRoot,"serve")).FullName,"server.py"),"fixture");
+            var python=Path.Combine(Directory.CreateDirectory(Path.Combine(strataRoot,"python")).FullName,"python.exe");
+            File.WriteAllText(python,"fixture");
+            File.WriteAllLines(folders,[basalt,strata]);
+            window.ApplySetupFolders(user);
+            if(File.Exists(folders) || window.ProgramFor("Basalt")!=exe || window.ProgramFor("Strata")!=python ||
+               window.library.Engines.Basalt.Auto || window.library.Engines.Strata.Program!="" || window.Owned)
+                throw new InvalidDataException("Installer folder handoff");
+            var saved=JsonSerializer.Deserialize<Library>(File.ReadAllText(data))!;
+            if(saved.Engines.Basalt.InstallFolder!=basalt || saved.Engines.Strata.InstallFolder!=strata)
+                throw new InvalidDataException("Setup choices not saved");
+            var replacement=Directory.CreateDirectory(Path.Combine(user,"New installation")).FullName;
+            File.WriteAllText(Path.Combine(replacement,"basalt.exe"),"fixture");
+            var approved=window.library.Engines.Basalt;
+            approved.Program=exe;approved.Auto=true;approved.Fingerprint="approved";
+            File.WriteAllLines(folders,[replacement,""]);
+            window.ApplySetupFolders(user);
+            if(window.ProgramFor("Basalt")!=exe || !approved.Auto || !desktop.lastConfirmation.Contains(replacement))
+                throw new InvalidDataException("Declined launcher replacement");
+            desktop.yes=true;
+            File.WriteAllLines(folders,[replacement,user]);
+            window.ApplySetupFolders(user);
+            var updated=window.library.Engines.Basalt;
+            if(updated.InstallFolder!=replacement || updated.Program!="" || updated.Auto || updated.Fingerprint!="" ||
+                window.ProgramFor("Strata")!=python || window.Owned)throw new InvalidDataException("Stale launcher trust or invalid path");
+            Console.WriteLine("PASS custom installer folders, one-time handoff, invalid path, existing approval and replacement");
             window.Close();
             Console.WriteLine("PASS empty workspace, custom memory, no saved engines or models and setup pages");
             return 0;

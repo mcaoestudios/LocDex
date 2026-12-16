@@ -28,6 +28,9 @@ public record Chat(string Folder, List<Turn> Turns)
     public string? Section {get;set;}
     public bool Unread {get;set;}
     public bool Temporary {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AllowWebForChat { get; set; }
+    internal int WebPermissionRevision {get;set;}
     public int? SidebarOrder {get;set;}
     public bool Pinned { get; set; }
     public bool Archived { get; set; }
@@ -58,7 +61,7 @@ public record Library(List<string> Projects, List<Chat> Chats)
     public bool AllowAutomationRequests { get; set; }
     public bool AllowFiles { get; set; } = true;
     public int TimeoutMinutes {get;set;}=15;
-    public bool TrayMinimise {get;set;}=true;
+    public bool TrayMinimise {get;set;}
     public bool TaskNotifications {get;set;}=true;
     public bool SaveSound { get; set; }
     public bool Contrast { get; set; }
@@ -108,6 +111,10 @@ public partial class Shell : Window
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/Scrollbars.xaml",UriKind.Relative)});
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
 #if FLOW_TEST
+        if(args.Contains("--splash-check"))return CheckStartupLogo(app);
+        if(args.Contains("--esp-restart-check"))return EspRestartCheck(app);
+        if(args.Contains("--config") && Environment.GetEnvironmentVariable("LOCDEX_ESP_FIXTURE")=="1")
+            return EspBackendFixture(args);
         if(args.Contains("--portability-check"))return CheckPortability();
         if(args.Contains("--path-check"))return CheckPaths();
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
@@ -116,6 +123,7 @@ public partial class Shell : Window
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
         if(args.Contains("--speech-check"))return CheckSpeech();
         if(args.Contains("--research-check"))return ResearchCheck(app);
+        if(args.Contains("--research-permission-check"))return ResearchPermissionCheck(app);
         if (args.Contains("--basalt-test")) return TestBasalt(app);
         if(args.Contains("--standalone-check"))return CheckStandalone();
         if (args.Contains("--flows")) return CheckFlows();
@@ -130,22 +138,58 @@ public partial class Shell : Window
             ShowMessage(null,"LocDex is already running.", "LocDex");
             return 0;
         }
-        try {
+        using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        using var tray = new System.Windows.Forms.NotifyIcon {Icon=icon,Text="LocDex"};
+        return RunWithLogo(app,()=>{
             var workspaceDir=WorkspaceBackup.Active(WorkspaceHome);
             var window=new Shell(Path.Combine(workspaceDir,"workspace.json"),workspaceDir==WorkspaceHome?PcSetup.MemoryPath():null){useBasalt=true};
-            using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-            using var tray = new System.Windows.Forms.NotifyIcon {
-                Icon = icon, Text = "LocDex", Visible = true
-            };
             window.ConnectAlerts(tray);
             window.ConfigureEngine();
-            window.Loaded+=async(_,_)=>{if(workspaceDir==WorkspaceHome)await window.ImportSetupSelections();window.StartHistorySync();await window.InitialEngine();await window.CheckLocalRelease(true);};
-            return app.Run(window);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            window.Loaded+=async(_,_)=>{
+                tray.Visible=true;
+                if(workspaceDir==WorkspaceHome){
+                    window.ApplySetupFolders(AppContext.BaseDirectory);
+                    await window.ImportSetupSelections();
+                }
+                window.StartHistorySync();
+                await window.InitialEngine();
+                await window.CheckLocalRelease(true);
+            };
+            return window;
+        });
+    }
+
+    static int RunWithLogo(Application app,Func<Shell> prepare)
+    {
+        var logo=new Image{Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/LocDex.png"))};
+        RenderOptions.SetBitmapScalingMode(logo,BitmapScalingMode.HighQuality);
+        var splash=new Window {
+            Title="LocDex",WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,
+            Width=208,Height=208,WindowStartupLocation=WindowStartupLocation.CenterScreen,ResizeMode=ResizeMode.NoResize,
+            ShowInTaskbar=false,Content=logo
+        };
+        splash.ContentRendered+=OpenWorkspace;
+        return app.Run(splash);
+
+        async void OpenWorkspace(object? sender,EventArgs args)
         {
-            ShowMessage(null,ex.Message, "LocDex could not open the workspace");
-            return 1;
+            splash.ContentRendered-=OpenWorkspace;
+            // Count from the first frame and use the display time to prepare the workspace.
+            var duration=Task.Delay(TimeSpan.FromSeconds(3));
+            Shell window;
+            try{window=prepare();}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException){
+                splash.Hide();
+                ShowMessage(null,ex.Message,"LocDex could not open the workspace");
+                app.Shutdown(1);
+                return;
+            }
+            await duration;
+            if(!splash.IsVisible){app.Shutdown();return;}
+            app.MainWindow=window;
+            splash.Close();
+            logo.Source=null;
+            window.Show();
         }
     }
 
@@ -455,6 +499,8 @@ public partial class Shell : Window
     {
         base.OnClosing(e);
         if(transferringWorkspace){e.Cancel=true;desktop.Notice(this,"Wait for the workspace transfer to finish.","Workspace");}
+        else if(espSaving){e.Cancel=true;desktop.Notice(this,"Wait for the ESP change to finish before closing LocDex.","ESP");}
+        else if(stoppingEngine){e.Cancel=true;desktop.Notice(this,"Wait for Stop AI to finish before closing LocDex.","Stop AI");}
         else if(copying || windowSends.Count!=0) e.Cancel=true;
         else if(jobs.Count>0 && !desktop.Confirm(this,"Exit LocDex and stop active tasks? Minimise to keep them running.","Exit LocDex"))e.Cancel=true;
         else CancelAll();
@@ -465,7 +511,7 @@ public partial class Shell : Window
         if(!spoken && voiceChat!=null){StopVoice();return;}
         if(Active(Current.Turns) is {} job){SendOrStop(MainComposer(),job);return;}
         if(windowSends.Contains(Current))return;
-        if (copying || connecting || !Send.IsEnabled) return;
+        if (copying || connecting || stoppingEngine || !Send.IsEnabled) return;
         if(useBasalt && selected==null)
         {
             var original=Current;

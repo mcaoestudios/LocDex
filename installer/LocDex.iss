@@ -15,6 +15,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=Assets\LocDex.ico
 UninstallDisplayIcon={app}\LocDex.exe
 WizardStyle=modern
+WizardResizable=no
+WizardSizePercent=100
 DisableWelcomePage=no
 DisableDirPage=auto
 Compression=lzma2
@@ -35,8 +37,13 @@ AppMutex=Local\LocDex.UI
 #endif
 
 [Messages]
-WelcomeLabel2=This wizard will install, update or repair LocDex on this PC.%n%nThis setup includes the Windows desktop runtime. Offline voice includes Whisper Base English Q5 and eight Kokoro voices. Your selected model in Basalt or Strata answers spoken questions. Install and configure one of these backends separately. Chats and settings are kept separately.%n%nWeb research uses Microsoft Edge WebView2. Close LocDex before continuing.
+SetupWindowTitle=LocDex Setup
+ButtonNext=&Next
+ButtonBack=&Back
+WelcomeLabel1=Welcome to LocDex
+WelcomeLabel2=Install, update or repair your lightweight desktop workspace for local AI.
 [Files]
+Source: "Assets\SetupPanel.png"; Flags: dontcopy
 Source: "bin\public\*"; Excludes: "*.xml,*.pdb,ggml-base.en-q5_1.bin"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "bin\public\Assets\ggml-base.en-q5_1.bin"; DestDir: "{app}\Assets"; Flags: ignoreversion solidbreak
 
@@ -60,6 +67,7 @@ Type: files; Name: "{app}\LocDex.pc.txt"
 Type: files; Name: "{app}\LocDex.codex.txt"
 Type: files; Name: "{app}\LocDex.claude.txt"
 Type: files; Name: "{app}\LocDex.imports.txt"
+Type: files; Name: "{app}\LocDex.backends.txt"
 
 [Code]
 var
@@ -91,6 +99,8 @@ end;
 
 function GetDriveType(Root: String): Integer;
   external 'GetDriveTypeW@kernel32.dll stdcall';
+
+#include "SetupPages.iss"
 
 function HasHistory(Folder: String): Boolean;
 begin
@@ -211,6 +221,7 @@ var
   Lines: TArrayOfString;
   Folder: String;
 begin
+  SetupFeaturePages();
   Folder := ExpandConstant('{localappdata}\LocDex\Memory');
   if LoadStringsFromFile(AddBackslash(WizardDirValue) + 'LocDex.pc.txt', Lines) then
     if GetArrayLength(Lines)>0 then Folder := Lines[0];
@@ -229,6 +240,11 @@ var
   Folder: String;
 begin
   Result := True;
+  if CurPageID = BackendPage.ID then
+  begin
+    Result := ValidateBackendFolders();
+    exit;
+  end;
   if CurPageID = CodexPage.ID then
   begin
     Result := HistoryError()='';
@@ -289,6 +305,7 @@ begin
   if (not Exec(ExpandConstant('{app}\LocDex.exe'), '--setup-pc "' + AddBackslash(MemoryPage.Values[0]) + '."', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     RaiseException('PC setup failed. Check the project memory folder is writable and run setup again.');
   SensorReport := 'Open the monitor to check hardware readings.';
+  SaveBackendFolders();
   SetArrayLength(Lines, 1);
   Lines[0] := Trim(CodexPath.Text);
   if not SaveStringsToUTF8File(ExpandConstant('{app}\LocDex.codex.txt'), Lines, False) then
@@ -334,6 +351,7 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  ShowFeaturePage(CurPageID);
   if CurPageID <> wpFinished then exit;
   WizardForm.FinishedLabel.Caption := CompletionSummary();
   WizardForm.FinishedLabel.AdjustHeight;

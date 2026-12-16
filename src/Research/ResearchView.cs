@@ -20,6 +20,8 @@ internal sealed class ResearchView : DockPanel, IDisposable
     readonly Button resume=new() {Content="Resume research",Visibility=Visibility.Collapsed,Margin=new(6)};
     readonly CancellationTokenSource closed=new();
     TaskCompletionSource? waiting;
+    internal bool IsWaiting=>waiting!=null;
+    internal Action<bool>? Waiting;
     bool configured;
     internal Action? ShowPage;
     internal Action<string>? Activity;
@@ -124,12 +126,22 @@ internal sealed class ResearchView : DockPanel, IDisposable
         try
         {
             Activity?.Invoke("Waiting for you · Complete the step, then resume to share page text");
+            Waiting?.Invoke(true);
             ShowPage();
             await waiting.Task.WaitAsync(ct);
             await Task.Delay(350,ct);
             if(await Extract<bool>(Gate,ct))throw new IOException("Input still required.");
         }
-        finally {waiting=null;web.IsEnabled=false;resume.Visibility=Visibility.Collapsed;}
+        finally
+        {
+            waiting=null;
+            if(!closed.IsCancellationRequested)
+            {
+                web.IsEnabled=false;
+                resume.Visibility=Visibility.Collapsed;
+                Waiting?.Invoke(false);
+            }
+        }
     }
 
     const string Article="""
@@ -220,13 +232,21 @@ internal sealed class ResearchView : DockPanel, IDisposable
         return new("No readable results. Do not invent results.",[]);
     }
 #if FLOW_TEST
+    internal async Task PrepareTestPage(CancellationToken ct)
+    {
+        await Ready(ct);
+        InstallTestPage();
+    }
     internal void InstallTestPage()
     {
         var core=web.CoreWebView2;
         core.AddWebResourceRequestedFilter("https://fixture.invalid/*",CoreWebView2WebResourceContext.Document);
         core.WebResourceRequested+=(_,e)=>{
             if(new Uri(e.Request.Uri).Host!="fixture.invalid")return;
-            byte[] data=System.Text.Encoding.UTF8.GetBytes("<button onclick=\"document.body.innerHTML='<p>Accepted fixture</p>'\">Accept</button>");
+            var page=new Uri(e.Request.Uri).AbsolutePath.StartsWith("/read/")
+                ?"<title>Fixture</title><p>Public fixture page</p>"
+                :"<button onclick=\"document.body.innerHTML='<p>Accepted fixture</p>'\">Accept</button>";
+            byte[] data=System.Text.Encoding.UTF8.GetBytes(page);
             e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(data),200,"OK","Content-Type: text/html");
         };
     }
@@ -240,6 +260,7 @@ internal sealed class ResearchView : DockPanel, IDisposable
     public void Dispose()
     {
         if(closed.IsCancellationRequested)return;
+        Waiting=null;
         closed.Cancel();
         web.Dispose();
         closed.Dispose();

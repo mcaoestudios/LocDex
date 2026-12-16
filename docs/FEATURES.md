@@ -36,7 +36,7 @@ While LocDex is replying, start typing or add an attachment. **Stop** changes to
 - **Queue** waits for the reply to finish. You can drag messages into order, edit or remove them, or choose **Steer** on a waiting message to use it now. Each chat has its own queue, shared with its detached window. Side chats have independent queues.
 - **Stop** or a failed reply pauses the remaining queue. Choose **Resume** when ready. Saved chats reopen with their queues paused. Temporary and side chats keep pending messages in memory only.
 
-**Settings → General → Follow-up behavior** defaults to **Ask every time**. You can choose **Steer** or **Queue** as the default instead. **Ctrl+Enter** queues directly when the default is Ask or Steer, and steers when the default is Queue. Both Ctrl+Enter send preferences use **Ctrl+Shift+Enter** for this alternate action. **Shift+Enter** adds a line.
+**Settings → Chat & files → Follow-up behavior** defaults to **Ask every time**. You can choose **Steer** or **Queue** as the default instead. **Ctrl+Enter** queues directly when the default is Ask or Steer, and steers when the default is Queue. Both Ctrl+Enter send preferences use **Ctrl+Shift+Enter** for this alternate action. **Shift+Enter** adds a line.
 
 ### Tabs, windows and Summary
 
@@ -129,17 +129,27 @@ Project access applies to the current Code chat. Leaving the chat resets elevate
 | Approve for me | A separate tool-free request to the local model reviews eligible exceptions such as a search you explicitly requested, a qualifying HTTPS link or a new external text note. Other exceptions and uncertain decisions come to you. |
 | Full access | Project commands and file operations can run with your Windows user's access, including network access. Use only for trusted work. |
 
-**Remember my choice** can reuse explicit Allow or Deny decisions for identical eligible requests in the current chat. Clear them in Settings. Leaving the chat or changing permissions clears them too. Computer control always requires a separate task approval.
+**Remember my choice** can reuse explicit Allow or Deny decisions for identical eligible requests in the current chat. Clear them in **Settings → Agent tools**. Leaving the chat or changing permissions clears them too. Computer control always requires a separate task approval.
 
 ## Research and computer use
 
-Enable **Web research** under **Settings → Permissions**. A capable model can search the web, search for images and read HTTPS pages. A first lookup can stay in the background. For follow-up research choose **Ask**, **Background** or **Show tabs**. Review sources in the workspace. Sign-in, consent and submission stay with you. Search providers and websites receive network requests.
+Enable **Web research** under **Settings → Web & browser**. The composer shows the web research setting separately from browser automation. A capable model can search the web, search for images and read HTTPS pages. LocDex limits recognised web lookups in Code to these tools.
+
+Choose **Web → Allow for this chat** below the composer to allow searches and HTTPS page reads across sites without repeated approvals. **Web · Allowed** stays with the saved chat across replies, steering and restarts. Follow-up pages stay in the background unless you chose **Show tabs**. New chats and branches start independently. Moving or archiving a chat clears its grant. Turning off **Web research** clears all chat grants.
+
+To revoke the chat grant, open **Web · Allowed** and select **Ask for approval** (or **Use project permissions** in higher project access modes). When prompted, **Allow for this reply** covers follow-up searches and pages until the next instruction. **Allow once** covers a single request. Web approval grants no file, command or desktop access. Search providers receive queries and sites receive page requests.
+
+For **Longer research**, choose **Background** or **Show tabs**. With **Ask**, tick **Show follow-up pages in tabs** in the approval dialog to follow along. Review sources in the workspace. Sign-in, consent and submission stay with you.
+
+When a site needs input, **Show website** reopens its tab. **Answer with what you have** or closing the research tab ends browsing and lets the model finish from the sources already available. **Stop** cancels the whole reply. Expand the activity details to review what ran.
 
 The browser automation preference is separate. The built-in research tools cover search and page reading. For interaction with open Windows apps, see [computer use](COMPUTER-USE.md).
 
 In Code, approve desktop access for one reply to let a capable model inspect windows and accessibility controls, invoke buttons, enter text, click, drag or scroll. Vision models can inspect a window screenshot. A separate pointer and edge highlight show activity. **Esc** cancels further work when the shortcut is available. It cannot reverse completed actions. Approval covers all open applications during that reply. Keyboard focus and application support affect what works.
 
 ## Monitor and background work
+
+On the installer’s **Backend folders** page, grey paths are suggestions. **Detected** means setup found a supported launcher. For Basalt, choose the directory containing `basalt.exe` or `bin\basalt.exe`. For Strata, choose the folder containing `Strata.exe`, `strata-desktop.exe` or `serve\server.py` with a supported Python runtime. Setup also recognises version folders. LocDex checks the service and its model list separately. You can skip this step and return to **Settings → Models** later.
 
 Open the monitor beside the chat. Available readings depend on the selected backend, drivers and sensors.
 
@@ -148,9 +158,17 @@ Open the monitor beside the chat. Available readings depend on the selected back
 | Hardware | CPU and GPU usage and temperature, GPU power, RAM and VRAM |
 | Inference | Prompt progress, last prompt, queue, tokens per second, cache hits, server context and session tokens |
 | Activity | Successful and failed jobs, active tasks, specialists and LocDex working set |
-| Controls | Start or stop a managed engine and toggle ESP when the backend supports it. Green means on and white means off. ESP is shared across clients of that server. |
+| Controls | Start AI, stop a verified local server and control ESP when supported. Green means on and white means off. |
 
-Minimise LocDex or enable **Minimise to tray** to let active work continue. Use Tasks to visit or stop an individual job. Approval notifications draw attention to decisions that need you. Configure completion, failure and timeout notifications, save sounds and task timeouts. Waiting for approval counts toward the task timeout.
+**Settings → Models → ESP** and the built-in monitor control the same backend setting. No separate monitoring app is needed. Changes affect all clients of the selected model. Live switches apply on the next reply. If the backend needs a restart, LocDex asks first and reloads the model. Either way, keep using the same Chat or Code thread.
+
+**Start AI** appears when the selected server is offline. A server with no model loaded is still running. If you see **Running externally**, click the red **Stop AI** beside it. Check the server and port before confirming. This disconnects other clients and clears the live cache. Once the server stops, click **Start AI** to run it through LocDex.
+
+Wait for active and queued jobs to finish. If LocDex cannot verify the external server, stop it in its original app and click **Refresh**. **Force stop** is only available for a server LocDex started. Use it only if the server is stuck, as it can interrupt work and lose unsaved replies. Hover over **ESP** for restart instructions and reselect the model if needed.
+
+For compatible Qwen4-35B-A3B profiles launched by LocDex, ESP starts off. If the engine reports control-vector support but has no live switch, LocDex offers to download a [third-party projection](https://github.com/cxfcxf/qwen4-35b-cvec), verify its SHA-256 and restart the idle backend. This can reduce safety refusals and change answer quality. It has no guaranteed speed benefit. LocDex remembers each model separately and uses a temporary launch profile. It leaves the original profile and model weights unchanged. Externally started engines without a live switch, incompatible models and conflicting vector settings are unsupported.
+
+LocDex stays on the Windows taskbar when minimised by default. To hide it from the taskbar, turn on **Settings → General → Minimise to tray** and use the LocDex icon by the clock to restore it. Tasks keep running either way. Use Tasks to visit or stop an individual job. Approval notifications draw attention to decisions that need you. Configure completion, failure and timeout notifications, save sounds and task timeouts. Waiting for approval counts toward the task timeout.
 
 ## Backup and recovery
 

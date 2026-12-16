@@ -78,7 +78,6 @@ public partial class Shell
         Heading.Text=Current.Temporary?"Temporary chat":general ? "What can I help with?" : "What should we build in";
         Hint.Text=general ? "Ask anything" : "Ask LocDex to do anything";
         AddFolder.Visibility=ProjectPicker.Visibility=Access.Visibility=general ? Visibility.Collapsed : Visibility.Visible;
-        WebButton.Content=library.AllowAutomationRequests || library.AllowResearchRequests ? "Browser · Ask" : "Browser · Off";
         Project.Text=Folder.Text=general ? "" : NameOf(Current.Folder);
         if (!general && library.ShowBranch) Folder.Text+=Branch(Primary(Current.Folder));
         ConversationTitle.Text=Current.Temporary?"Temporary chat":Current.Turns.Count==0?"":Current.Title;
@@ -104,7 +103,53 @@ public partial class Shell
         if(Current.Turns.Count==0) { desktop.Notice(this,"Save a message first. Drafts stay private.","Share"); return; }
         Export("Share chat",Transcript(Current),"Review before sharing. Includes filenames only. Nothing is uploaded.",Current);
     }
-    void BrowserSettings(object sender,RoutedEventArgs e) => Page("Permissions");
+    void RefreshWebButton()
+    {
+        if(position<0)return;
+        bool allowed=library.AllowResearchRequests && Current.AllowWebForChat;
+        WebButton.Content=!library.AllowResearchRequests?"Web · Off":allowed?"Web · Allowed":
+            accessMode==2?"Web · Full":accessMode==1?"Web · Review":"Web · Ask";
+        WebButton.ToolTip="Web research · "+(allowed?"Allowed for this chat":library.AllowResearchRequests?"On":"Off")+
+            "\nBrowser automation · "+(library.AllowAutomationRequests?"On":"Off")+"\nChange web permissions";
+    }
+
+    void SetChatWeb(Chat chat,bool allow)
+    {
+        if(!ReferenceEquals(chat,Current) || !library.AllowResearchRequests)return;
+        chat.WebPermissionRevision++;
+        chat.AllowWebForChat=allow;
+        if(!chat.Temporary && library.Chats.Contains(chat) && !Save() && allow)chat.AllowWebForChat=false;
+        RefreshWebButton();
+    }
+
+    void BrowserSettings(object sender,RoutedEventArgs e)
+    {
+        var chat=Current;
+        bool enabled=library.AllowResearchRequests;
+        string normal=accessMode==0?"Ask for approval":"Use project permissions";
+        Popup(sender,[
+            (normal+(enabled && !chat.AllowWebForChat?"\t✓":""),enabled?()=>SetChatWeb(chat,false):null),
+            ("Allow for this chat"+(enabled && chat.AllowWebForChat?"\t✓":""),enabled?()=>SetChatWeb(chat,true):null),
+            ("-",null),("Permission settings…",()=>Page(WebSettings))
+        ],enabled?"Allow searches and HTTPS page reads across sites without asking again in this chat. Queries and page addresses are sent to providers and websites.":
+            "Web research is off. Turn it on in Permission settings to choose access for this chat.");
+    }
+
+    void ToggleWebResearch()
+    {
+        library.AllowResearchRequests=!library.AllowResearchRequests;
+        if(library.AllowResearchRequests)return;
+        foreach(var chat in library.Chats.Concat(trail).Concat(jobs.Values.Select(j=>j.Chat)).Concat(chatWindows.Keys)
+            .Distinct<Chat>(ReferenceEqualityComparer.Instance))
+        {
+            chat.AllowWebForChat=false;
+            chat.WebPermissionRevision++;
+        }
+        if(researchChat!=null){
+            Active(researchChat.Turns)?.FinishResearch?.Invoke();
+            EndResearch();
+        }
+    }
     void Export(string title,string content,string description,Chat? share=null)
     {
         var panel=new DockPanel {Margin=new(18)};

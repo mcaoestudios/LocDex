@@ -17,6 +17,7 @@ public partial class Shell
         readonly StackPanel body=new(){Margin=new(12,3,4,12)};
         readonly TextBlock info=new(){Foreground=Paint("#A5A5A5"),TextWrapping=TextWrapping.Wrap};
         readonly Button toggle;
+        readonly WrapPanel website=new(){Visibility=Visibility.Collapsed};
         string thinking="";
         public void Activity(string message)=>body.Children.Add(new TextBlock {Text=message,TextWrapping=TextWrapping.Wrap});
         TextBox? details;
@@ -31,6 +32,7 @@ public partial class Shell
                 HorizontalAlignment=HorizontalAlignment.Left,Padding=new(2,0,4,0)};
             toggle.Click+=(_,_)=>SetExpanded(!Expanded);
             Children.Add(toggle);
+            Children.Add(website);
             Children.Add(body);
             body.Children.Add(info);
             info.Text=model+(stats==null?"":$"  ·  {stats.Prompt:N0} input tokens  ·  {stats.Generated:N0} generated  ·  {stats.Cached:N0} reused");
@@ -71,6 +73,20 @@ public partial class Shell
             }
         }
 
+        public void Website(bool waiting,Action show,Action finish)
+        {
+            website.Children.Clear();
+            website.Visibility=waiting?Visibility.Visible:Visibility.Collapsed;
+            if(!waiting)return;
+            Update("Website needs your attention");
+            var open=new Button {Content="Show website",Margin=new(0,4,10,6)};
+            open.Click+=(_,_)=>show();
+            var done=new Button {Content="Answer with what you have",Margin=new(0,4,0,6)};
+            done.Click+=(_,_)=>finish();
+            website.Children.Add(open);
+            website.Children.Add(done);
+        }
+
         public void Progress(long ms,string? text,bool answering)
         {
             if(text!=null)
@@ -78,6 +94,7 @@ public partial class Shell
                 thinking+=text;
                 if(details!=null){details.Visibility=Visibility.Visible;details.AppendText(text);}
             }
+            if(website.Visibility==Visibility.Visible)return;
             var title=(answering?"Responding":"Thinking")+" · "+Duration(ms);
             if(label.Text!=title)Update(title);
         }
