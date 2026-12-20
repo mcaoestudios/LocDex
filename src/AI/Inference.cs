@@ -52,6 +52,7 @@ public partial class Shell
         {
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(start||load!=null?420:5));
             var ct=timeout.Token;
+            if(load==null)await DiscoverUpdate();
             if(start)await StartEngine(ct);
             ModelState h;
 #if FLOW_TEST
@@ -65,13 +66,7 @@ public partial class Shell
                 runningEngines[Basalt.Engine]=Profile.Port;
                 models=await Basalt.Models(ct);
             }
-            serverLoading=h.Loading;
-            if(h.Loaded && models.Contains(h.Name))
-            {
-                selected=h.Name;
-                connection=$"{selected} · {h.Context:N0} context"+(h.Images?" · Vision":"");
-            }
-            else connection=h.Loading?"Loading model · Refresh when ready":models.Length==0?"Server connected but no models were advertised. Configure a model in "+Basalt.Engine+" and refresh.":"Server connected. Select a model from the model menu.";
+            ApplyCatalog(h,models);
         }
         catch(Exception ex){
             if(!healthy)runningEngines.Remove(Basalt.Engine);
@@ -80,10 +75,23 @@ public partial class Shell
         finally{connecting=false;DisplayModel();}
     }
 
+    void ApplyCatalog(ModelState h,string[] ids){
+        selected=null;
+        models=ids;
+        serverLoading=h.Loading;
+        if(h.Loaded && models.Contains(h.Name))
+        {
+            selected=h.Name;
+            connection=$"{selected} · {h.Context:N0} context"+(h.Images?" · Vision":"");
+        }
+        else connection=h.Loading?"Loading model · Refresh when ready":models.Length==0?"Server connected but no models were advertised. Configure a model in "+Basalt.Engine+" and refresh.":"Server connected. Select a model from the model menu.";
+    }
+
     void DisplayModel()
     {
         string label=connecting?"Connecting…":queuedModel is {} q?"Next · "+q.model:selected??(EngineRunning?"Select model":Basalt.Engine+" offline");
         RefreshEngineControls();
+        DisplayCatalog();
         ModelButton.Content=label+"  ⌄";
         ModelButton.ToolTip=ModelStatus;
         UpdateSend();
@@ -123,11 +131,16 @@ public partial class Shell
             DisplayModel();
         }
     }
-    void Model(object sender,RoutedEventArgs e)
+    async void Model(object sender,RoutedEventArgs e)
     {
+        if(useBasalt && Basalt.Engine=="Basalt" && !EngineBusy && jobs.Count==0){
+            await RefreshCatalog();
+            if(closing || sender is FrameworkElement {IsLoaded:false})return;
+        }
         var rows=new List<(string,Action?)>();
         if(useBasalt && !connecting)
         {
+            if(CurrentUpdate is {} update)rows.Add(($"Review Basalt profile… ({update.Count} models)",()=>_=ReviewProfileUpdate()));
             foreach(var id in models)
                 rows.Add((id+(id==selected?"\t✓":id==queuedModel?.model?"\tNext":""),()=>SelectModel(id)));
             if(queuedModel!=null)rows.Add(("Cancel model switch",ClearQueuedModel));

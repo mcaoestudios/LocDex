@@ -17,12 +17,12 @@ internal static class EngineSetup
             return Path.GetFullPath(Path.Combine(dir,Path.GetFileName(dir).Equals("Scripts",StringComparison.OrdinalIgnoreCase)?@"..\..":".."));
         return Path.GetFileName(dir).Equals("bin",StringComparison.OrdinalIgnoreCase)?Path.GetFullPath(Path.Combine(dir,"..")):dir;
     }
-    static Version? VersionOf(string folder,string prefix){
+    internal static Version? VersionOf(string folder,string prefix){
         var label=Path.GetFileName(folder);
         if(label.StartsWith(prefix+"-",StringComparison.OrdinalIgnoreCase))label=label[(prefix.Length+1)..];
         return Version.TryParse(label.TrimStart('v','V'),out var version)?version:null;
     }
-    static IEnumerable<string> Versions(string parent,string prefix){
+    internal static IEnumerable<string> Versions(string parent,string prefix){
         try{return Directory.EnumerateDirectories(parent).Take(100)
             .Where(d=>VersionOf(d,prefix)!=null).OrderByDescending(d=>VersionOf(d,prefix)).ToArray();}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return [];}

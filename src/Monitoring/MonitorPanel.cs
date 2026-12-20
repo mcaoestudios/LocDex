@@ -7,6 +7,7 @@ namespace LocDex;
 
 public partial class Shell
 {
+    TextBlock? monitorModels;
     readonly Dictionary<string, TextBlock> monitorLabels = [];
     readonly Dictionary<string, Rectangle> monitorBars = [];
     CancellationTokenSource? monitorSession;
@@ -110,6 +111,11 @@ public partial class Shell
         model.FontWeight=FontWeights.Medium;
         stack.Children.Add(model);
         Metric("Status","state");
+        Metric("Models","catalog");
+        monitorModels=Text("",null,true);
+        monitorModels.TextWrapping=TextWrapping.Wrap;
+        monitorModels.Margin=new(0,0,0,6);
+        stack.Children.Add(monitorModels);
         stack.Children.Add(EngineControls(monitor:true));
         var espRow=new DockPanel{Margin=new(0,2,0,2)};
         monitorEsp=EspButton();
@@ -175,12 +181,23 @@ public partial class Shell
         _=RunMonitor(monitorSession);
     }
 
+    void DisplayCatalog(){
+        if(!monitorLabels.TryGetValue("catalog",out var label))return;
+        if(monitorModels!=null){
+            monitorModels.Text=string.Join(Environment.NewLine,models);
+            monitorModels.Visibility=models.Length==0?Visibility.Collapsed:Visibility.Visible;
+        }
+        label.Text=CatalogStatus;
+        label.ToolTip=CurrentUpdate?.Config??label.Text;
+    }
+
     async Task RunMonitor(CancellationTokenSource session)
     {
         var ct=session.Token;
         try
         {
             using var reader=new MonitorReader();
+            var nextCatalog=DateTime.MinValue;
             while(!ct.IsCancellationRequested)
             {
                 try
@@ -192,9 +209,16 @@ public partial class Shell
                         SetEsp(sample.Esp);
                         ObserveEngine(sample.EngineOnline,engineRevision);
                     }
+                    if(engineRevision!=connectionRevision)continue;
+                    if(Basalt.Engine=="Basalt" && DateTime.UtcNow>=nextCatalog){
+                        nextCatalog=DateTime.UtcNow.AddSeconds(10);
+                        await RefreshCatalog(ct);
+                        if(ct.IsCancellationRequested || engineRevision!=connectionRevision)continue;
+                    }
                     SessionMetrics(sample.Values);
                     foreach(var (key,label) in monitorLabels)
                     {
+                        if(key=="catalog"){DisplayCatalog();continue;}
                         string text=sample.Values.GetValueOrDefault(key,"—");
                         if(label.Text!=text)label.Text=text;
                         label.ToolTip=text;

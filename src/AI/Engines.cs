@@ -173,6 +173,7 @@ public partial class Shell
             }catch(SocketException ex) when(ex.SocketErrorCode==SocketError.ConnectionRefused){}
             if(!Owned){
                 var profile=Profile;
+                if(CurrentUpdate!=null)throw new InvalidDataException("Basalt profile update available. Review it in Models before starting AI.");
                 if(profile.Config!="" && !File.Exists(profile.Config))throw new InvalidDataException("The server profile is missing. Use Models → Configure to select an existing server JSON.");
                 if(!File.Exists(profile.Program) || !await Task.Run(()=>Signature(profile)==profile.Fingerprint,ct))
                     throw new InvalidDataException("Launcher missing or configuration changed. Review and approve it again with Models → Configure.");
@@ -212,6 +213,11 @@ public partial class Shell
         if(stoppingEngine || connecting || installing || espSaving || jobs.Count!=0 || running!=null){
             desktop.Notice(this,jobs.Count!=0 || running!=null?"A task is running. Wait for it to finish before starting AI.":"Engine setup or connection is in progress. Please wait for it to finish.","Start AI");
             return;
+        }
+        if(!Owned && Basalt.Engine=="Basalt"){
+            await DiscoverUpdate();
+            if(closing || EngineBusy || jobs.Count!=0)return;
+            if(CurrentUpdate is {} update){await ChooseEngineFile(false,update.Program,update:update,startNow:true);return;}
         }
         if(!Owned && (Profile.Program=="" || !File.Exists(Profile.Program) || (Profile.Config!="" && !File.Exists(Profile.Config)) ||
             (Profile.InstallFolder!="" && ProgramFor(Basalt.Engine) is {} updated && !SameLocation(updated,Profile.Program)))){

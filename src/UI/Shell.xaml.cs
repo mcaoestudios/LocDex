@@ -121,6 +121,7 @@ public partial class Shell : Window
         if(args.Contains("--path-check"))return CheckPaths();
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--followup-check"))return CheckFollowUps(app);
+        if(args.Contains("--upgrade-check"))return CheckUpgrade(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
         if(args.Contains("--speech-check"))return CheckSpeech();

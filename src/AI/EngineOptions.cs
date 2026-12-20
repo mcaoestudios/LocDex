@@ -48,6 +48,7 @@ public partial class Shell
         Option("Find installed engines",string.Join(" · ",new[]{"Basalt","Strata"}.Select(EngineStatus)),
             installing?"Scanning…":"Scan again",async ()=>{await DetectEngines(false);await Connect();});
         Option(name+" installation",status+(path??(Profile.InstallFolder!=""?Profile.InstallFolder+" · Unavailable":"Choose the installation folder if your copy is portable.")),"Choose folder…",()=>SaveLocation(name,-1));
+        if(CurrentUpdate is {} update)Option("Basalt profile update",update.Config+" · "+update.Count+" models","Review…",()=>_=ReviewProfileUpdate());
         if(path!=null)Option("Use this installation",path,"Configure…",()=>_=ChooseEngineFile(false,path));
         Option("Existing launcher","For a local executable that starts the service without arguments.","Browse…",()=>_=ChooseEngineFile(true));
         Option(name+" releases","Install or update from the developer’s GitHub releases. Keep the same installation path to reuse your settings.","Open GitHub",()=>{
@@ -77,7 +78,7 @@ public partial class Shell
         dialog.ShowDialog();
         return result;
     }
-    async Task ChooseEngineFile(bool launcher,string? program=null,string? folder=null,bool discover=false){
+    async Task ChooseEngineFile(bool launcher,string? program=null,string? folder=null,bool discover=false,ProfileUpdate? update=null,bool startNow=false){
         if(installing || connecting || Owned || stoppingEngine || espSaving || jobs.Count!=0){
             desktop.Notice(this,"Finish any active tasks and stop AI started by LocDex before changing the startup configuration.",LocationsPage);
             return;
@@ -85,7 +86,7 @@ public partial class Shell
         var p=Profile;
         string name=Basalt.Engine;
         bool directLaunch=program!=null && !NeedsProfile(name,program);
-        string? match=null;
+        string? match=update?.Config;
         if(discover && program!=null && !directLaunch){
             installing=true;RefreshEngineControls();
             try{
@@ -114,8 +115,14 @@ public partial class Shell
             next.Config=launcher || directLaunch?"":path;
             if(discover && next.InstallFolder=="" && NeedsProfile(name,next.Program))next.InstallFolder=EngineSetup.Root(next.Program);
             EngineSetup.Runtime(name,next);
-            if(next.Program!=p.Program || next.Config!=p.Config)next.Restart=false;
-            next.Auto=true;
+            if(update!=null){
+                var folderPath=Path.TrimEndingDirectorySeparator(p.InstallFolder);
+                if(SameLocation(folderPath,EngineSetup.Root(p.Program)))next.InstallFolder=EngineSetup.Root(next.Program);
+                else if(SameLocation(folderPath,Path.GetDirectoryName(p.Program)!))next.InstallFolder=Path.GetDirectoryName(next.Program)!;
+            }else{
+                if(next.Program!=p.Program || next.Config!=p.Config)next.Restart=false;
+                next.Auto=true;
+            }
             if(!File.Exists(next.Program))throw new IOException("Choose an installed "+name+" launcher.");
             byte[]? profileBytes=null;
             if(next.Config!=""){
@@ -128,13 +135,17 @@ public partial class Shell
             if(next.Port is <1024 or >65535)throw new IOException("Choose a local port between 1024 and 65535.");
             var runtime=next.ServerPython==""?"":"\n"+next.ServerPython+"\n"+Path.Combine(EngineSetup.Root(next.Program),"serve","server.py")+(next.CudaBin==""?"":"\nCUDA · "+next.CudaBin);
             next.Fingerprint=Signature(next,profileBytes);
-            if(next.Fingerprint!=p.Fingerprint)next.EspModels=[];
-            if(!desktop.Confirm(this,$"Start {name} now and whenever LocDex opens?\n\n{next.Program}{runtime}\n{next.Config}\nLocal port · {next.Port}\n\nAn existing server keeps its current model until restarted.\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
+            if(update==null && next.Fingerprint!=p.Fingerprint)next.EspModels=[];
+            if(update!=null && (next.Port!=p.Port || !ReferenceEquals(p,update.Source)))throw new InvalidDataException("The profile changed. Refresh models and review it again.");
+            bool launch=next.Auto || startNow;
+            var prompt=update!=null?$"Approve the updated Basalt profile and {(launch?"start AI":"connect")} now? Startup preferences will stay unchanged.":$"Start {name} now and whenever LocDex opens?";
+            if(!desktop.Confirm(this,$"{prompt}\n\n{next.Program}{runtime}\n{next.Config}\nLocal port · {next.Port}\n\nAn existing server keeps its current model until restarted.\n\nFuture versions at this same location will run automatically. Only choose files you trust. Launchers and profiles can run code as your Windows user.","Start AI with LocDex"))return;
             if(connecting || Owned || jobs.Count!=0 || name!=Basalt.Engine || !ReferenceEquals(p,Profile))return;
             if(name=="Basalt")library.Engines.Basalt=next;else library.Engines.Strata=next;
             library.Engines.Configured=true;
             if(!Save()){if(name=="Basalt")library.Engines.Basalt=p;else library.Engines.Strata=p;return;}
-            ConfigureEngine();await LaunchSelected();
+            ConfigureEngine();
+            if(launch)await LaunchSelected();else await Connect();
         }catch(Exception ex){
             desktop.Notice(this,ex is JsonException or FormatException or InvalidOperationException?"Invalid server JSON. Use Configure in Models to choose the profile generated by "+name+".":ex.Message,"Engine setup");
         }

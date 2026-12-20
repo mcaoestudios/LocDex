@@ -22,6 +22,8 @@ Connect to a running local service or find a supported Basalt or Strata installa
 
 Troubleshooting covers occupied ports, missing dependencies, invalid profiles and startup failures. Automatic startup leaves external servers alone. The red **Stop AI** action requires explicit confirmation and a verified idle server in the current Windows session.
 
+LocDex checks newer Basalt version folders for the same relative profile and loopback port. Review the updated paths in Models before launching a changed configuration. The model menu and visible monitor refresh from the running server. Pending profiles show a separate count until approved.
+
 ## Model server controls
 
 For an external server, choose the red **Stop AI** button and review the server details before confirming. Wait for active and queued work to finish. Stopping disconnects other clients and clears the live cache. Choose **Start AI** to run the server through LocDex.
