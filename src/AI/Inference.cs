@@ -218,6 +218,7 @@ public partial class Shell
         var steering=spoken?null:new Steering();
         failures.Remove(turns);
         var snapshot=turns.ToArray();
+        var taskSession=main && !spoken?new ConversationTaskSession(snapshot):null;
         var memory=main?ProjectMemory(chat):"";
         var recall=main && !chat.Temporary && !library.PauseSharedRecall && snapshot.Length>chat.ImportedCount
             ?snapshot.LastOrDefault(t=>t.Model==null)?.Text:null;
@@ -254,11 +255,13 @@ public partial class Shell
         var buffer=new StringBuilder();
         var gate=new object();
         int displayed=0;
+        bool draftVisible=false;
         job.Redirect=input=>{
             lock(gate){
                 if(cancel.IsCancellationRequested || steering?.Offer(input)!=true)return null;
-                var previous=buffer.ToString();
+                var previous=draftVisible && buffer.Length>0?"Interrupted draft\n\n"+buffer:buffer.ToString();
                 buffer.Clear();
+                draftVisible=false;
                 displayed=0;
                 partialReply.Clear();
                 return previous;
@@ -271,9 +274,10 @@ public partial class Shell
             {
                 string? addition=seen==thoughts.Length?null:thoughts.ToString(seen,thoughts.Length-seen);
                 seen=thoughts.Length;
-                liveWork?.Progress(elapsed.ElapsedMilliseconds,addition,buffer.Length>0);
+                liveWork?.Progress(elapsed.ElapsedMilliseconds,addition,buffer.Length>0,draftVisible);
                 if(displayed==buffer.Length)
                 {
+                    if(displayed==0 && partialReply.Text.Length>0)partialReply.Clear();
                     if(follow && addition!=null && liveWork?.Expanded==true)Conversation.ScrollToEnd();
                     return;
                 }
@@ -291,8 +295,19 @@ public partial class Shell
             var speechDelta=spoken && ReferenceEquals(voiceChat,chat)?voice?.Receive:null;
             void Receive(string piece)
             {
-                lock(gate)if(steering?.Pending!=true)buffer.Append(piece);
+                lock(gate)if(steering?.Pending!=true){
+                    if(draftVisible){buffer.Clear();displayed=0;draftVisible=false;}
+                    buffer.Append(piece);
+                }
                 speechDelta?.Invoke(piece);
+            }
+            void Preview(string? piece)
+            {
+                lock(gate){
+                    if(steering?.Pending==true)return;
+                    if(piece==null){buffer.Clear();displayed=0;draftVisible=false;}
+                    else{buffer.Append(piece);draftVisible=true;}
+                }
             }
             var question=snapshot.LastOrDefault(t=>t.Model==null)?.Text??"";
             if(main && !spoken && !library.AllowResearchRequests && ResearchRequest.IsLookup(question))
@@ -333,10 +348,12 @@ public partial class Shell
                 Basalt.Chat(id,snapshot,FileRoot,allowFiles,Receive,cancel.Token,
                 main?piece=>{lock(gate)thoughts.Append(piece);}:null,tools,memory,
                 skipped=>Dispatcher.Invoke(()=>RecordActivity(job,$"Compacted {skipped:N0} earlier messages for this request")),
-                busy=>Dispatcher.Invoke(()=>{job.Status=busy?"Waiting for "+Basalt.Engine:"Running";StatusChanged();RefreshPopout(chat);}),shared,summarise,()=>Dispatcher.Invoke(()=>RecordActivity(job,"Summarised earlier messages locally")),steering));
+                busy=>Dispatcher.Invoke(()=>{job.Status=busy?"Waiting for "+Basalt.Engine:"Running";StatusChanged();RefreshPopout(chat);}),shared,summarise,()=>Dispatcher.Invoke(()=>RecordActivity(job,"Summarised earlier messages locally")),steering,taskSession,
+                ()=>Dispatcher.Invoke(()=>RecordActivity(job,"Checking requested tasks")),Preview));
             cancel.Token.ThrowIfCancellationRequested();
             completed=new Turn(buffer.ToString(),[],Model:id,Stats:stats,
-                Work:main?new ReplyWork(elapsed.ElapsedMilliseconds,thoughts.ToString(),tools?.Events.ToArray(),tools?.Sources.ToArray()):null);
+                Work:main?new ReplyWork(elapsed.ElapsedMilliseconds,thoughts.ToString(),tools?.Events.ToArray(),tools?.Sources.ToArray())
+                    {Tasks=taskSession?.Tasks is {Length:>0} ledger?ledger:null}:null);
             turns.Add(completed);
             if(main)Learn(chat,learningScope,snapshot.Length);
             job.Status=main && !chat.Temporary && !Save()?"Save failed":"Completed";

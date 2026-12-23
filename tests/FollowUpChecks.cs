@@ -13,8 +13,27 @@ namespace LocDex;
 
 internal static partial class Basalt
 {
-    internal static void FollowFixture(HttpMessageHandler handler)
-        =>http=new HttpClient(handler){BaseAddress=new("http://127.0.0.1/")};
+    internal static void FollowFixture(HttpMessageHandler handler,bool stubTaskAudit=true)
+        =>http=new HttpClient(stubTaskAudit?new TaskAuditFixture(handler):handler){BaseAddress=new("http://127.0.0.1/")};
+
+    sealed class TaskAuditFixture(HttpMessageHandler handler):DelegatingHandler(handler)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            if(request.RequestUri?.AbsolutePath=="/v1/chat/completions" && request.Content!=null)
+            {
+                using var packet=JsonDocument.Parse(await request.Content.ReadAsStringAsync(token));
+                var content=packet.RootElement.GetProperty("messages")[0].GetProperty("content");
+                if(content.ValueKind==JsonValueKind.String && content.ValueEquals(AuditGuidance))
+                {
+                    const string audit="{\"newTasks\":[],\"checks\":[]}";
+                    string chunk=JsonSerializer.Serialize(new {choices=new[]{new {finish_reason="stop",delta=new {content=audit}}}});
+                    return new(HttpStatusCode.OK){Content=new StringContent("data: "+chunk+"\n\ndata: [DONE]\n\n")};
+                }
+            }
+            return await base.SendAsync(request,token);
+        }
+    }
 }
 
 public partial class Shell

@@ -5,7 +5,11 @@ using System.Windows.Media;
 
 namespace LocDex;
 
-public record ReplyWork(long Milliseconds,string Thinking,string[]? Actions=null,WebSource[]? Sources=null);
+public record ReplyWork(long Milliseconds,string Thinking,string[]? Actions=null,WebSource[]? Sources=null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ConversationTask[]? Tasks {get;init;}
+}
 
 public partial class Shell
 {
@@ -44,6 +48,13 @@ public partial class Shell
             }
             if(work?.Actions!=null)
                 foreach(var action in work.Actions)body.Children.Add(new TextBlock {Text=action,TextWrapping=TextWrapping.Wrap,Margin=new(0,6,0,0)});
+            if(work?.Tasks is {Length:>0} tasks)
+                foreach(var task in tasks)
+                {
+                    var state=task.Status switch {"done"=>"Checked","blocked"=>"Blocked","superseded"=>"Replaced",_=>"Open"};
+                    body.Children.Add(new TextBlock {Text=$"{state} · {task.Requirement}",
+                        ToolTip=task.Evidence,TextWrapping=TextWrapping.Wrap,Margin=new(0,6,0,0)});
+                }
             thinking=work?.Thinking??"";
             Update(live?"Thinking…":work==null?"Reply details":"Worked for "+Duration(work.Milliseconds));
             SetExpanded(expand);
@@ -87,7 +98,7 @@ public partial class Shell
             website.Children.Add(done);
         }
 
-        public void Progress(long ms,string? text,bool answering)
+        public void Progress(long ms,string? text,bool answering,bool draft=false)
         {
             if(text!=null)
             {
@@ -95,7 +106,7 @@ public partial class Shell
                 if(details!=null){details.Visibility=Visibility.Visible;details.AppendText(text);}
             }
             if(website.Visibility==Visibility.Visible)return;
-            var title=(answering?"Responding":"Thinking")+" · "+Duration(ms);
+            var title=(draft?"Unverified draft":answering?"Responding":"Thinking")+" · "+Duration(ms);
             if(label.Text!=title)Update(title);
         }
     }
