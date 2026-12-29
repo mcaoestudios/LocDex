@@ -397,7 +397,7 @@ public partial class Shell
             case "About LocDex":
                 Option("LocDex","Local AI desktop workspace",typeof(Shell).Assembly.GetName().Version!.ToString(3));
                 Option("Build details","Features, setup, verification and testing history.","Read",ShowBuildDetails);
-                Option("Local inference","Basalt or Strata handles local replies and project requests.");
+                AboutBackendVersions();
                 Link("Updates","Check GitHub or a local installer folder.");
                 Link("System status","Check hardware and Windows components.");
                 break;
