@@ -28,6 +28,7 @@ public partial class Shell
             var release=ReadBasaltRelease(doc.RootElement,current);
             if(!ReferenceEquals(saved,library.Engines.Basalt))return;
             basaltRelease=release;
+            if(release!=null)ShowBasaltRelease(release);
             basaltReleaseStatus=release==null?"No newer verified Windows release found.":$"Basalt {release.Version} is available.";
         }catch(Exception ex) when(ex is FormatException or HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException or KeyNotFoundException){
             basaltReleaseStatus="Could not check Basalt releases.";

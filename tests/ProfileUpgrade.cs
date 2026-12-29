@@ -105,6 +105,11 @@ public partial class Shell
                 w.ConfigureEngine();
                 await w.Connect(start:true);
                 Check(!w.Owned && w.connection.Contains("Review it in Models"),"offline auto-start cannot launch a changed profile");
+                w.ShowBasaltRelease(new(new Version(99,0,0),new Uri("https://github.com/jesdga95/basalt"),new string('0',64),1));
+                Check(w.basaltUpdateCard!=null && w.Root.Children.Contains(w.basaltUpdateCard) &&
+                    w.basaltUpdateCard.VerticalAlignment==System.Windows.VerticalAlignment.Bottom &&
+                    Nodes<System.Windows.Controls.Button>(w.basaltUpdateCard).Any(b=>Equals(b.Content,"Install Basalt update")),
+                    "startup Basalt card renders at bottom with install action");
                 result=0;
             }catch(Exception ex){Console.WriteLine(ex);}
             finally{app.Shutdown(result);}
