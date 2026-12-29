@@ -172,7 +172,7 @@ internal static partial class Basalt
         catch(Exception) when(!ct.IsCancellationRequested){return false;}
     }
 
-    public static async Task<TokenStats?> Chat(string model,Turn[] turns,string root,bool allowFiles,Action<string> delta,CancellationToken ct,Action<string>? thinking=null,ProjectTools? tools=null,string memory="",Action<int>? compacted=null,Action<bool>? busy=null,string shared="",bool summarise=false,Action? summarised=null,Steering? steering=null)
+    public static async Task<TokenStats?> Chat(string model,Turn[] turns,string root,bool allowFiles,Action<string> delta,CancellationToken ct,Action<string>? thinking=null,ProjectTools? tools=null,string memory="",Action<int>? compacted=null,Action<bool>? busy=null,string shared="",bool summarise=false,Action? summarised=null,Steering? steering=null,ConversationTaskSession? taskSession=null,Action? checkingTasks=null,Action<string?>? preview=null)
     {
         var h=await Health(ct);
         if(!h.Loaded || h.Name!=model)throw new InvalidDataException("The shared model changed. Refresh the server and retry.");
@@ -186,16 +186,22 @@ internal static partial class Basalt
         }
         if(skipped>0)compacted?.Invoke(skipped);
         var history=(await Messages(input,root,allowFiles,h.Images,ct)).ToList();
-        if(tools?.Browser!=null)history.Insert(0,new {role="system",content=ResearchRequest.Guidance});
+        string guidance=tools?.Browser!=null?ResearchRequest.Guidance:"";
+        if(taskSession!=null)guidance+="\n"+TaskGuidance+"\nEarlier outstanding requirements (conversation data):\n"+Checklist(taskSession.Tasks,h.Context);
+        if(guidance.Length>0)history.Insert(0,new {role="system",content=guidance});
         if(tools!=null)tools.Vision=h.Images;
         var available=tools?.AvailableTools;
+        var receipts=new List<string?>();
+        bool repaired=false;
         for(int round=0;;)
         {
             ct.ThrowIfCancellationRequested();
             using var stream=CancellationTokenSource.CreateLinkedTokenSource(ct);
             if(steering?.Begin(stream) is {Length:>0} redirects){
+                repaired=false;
                 tools?.Steer(redirects[^1].Text);
                 available=tools?.AvailableTools;
+                taskSession?.AddRequests(redirects);
                 history.AddRange(await Messages(redirects,root,allowFiles,h.Images,ct));
             }
             bool regular=tools!=null && !tools.ResearchClosed && round<4 && tools.Events.Count<6;
@@ -203,32 +209,66 @@ internal static partial class Basalt
             bool enabled=regular || desktopOnly;
             var calls=new SortedDictionary<int,Call>();
             var text=new StringBuilder();
-            void Receive(string part){if(!stream.IsCancellationRequested){text.Append(part);delta(part);}}
+            if(taskSession!=null)preview?.Invoke(null);
+            void Receive(string part){
+                if(stream.IsCancellationRequested)return;
+                text.Append(part);
+                if(taskSession==null)delta(part);
+                else preview?.Invoke(part);
+            }
             object payload=enabled
                 ? new {model,messages=history,tools=desktopOnly?ProjectTools.ComputerOnly:available,stream=true,stream_options=new {include_usage=true}}
                 : new {model,messages=history,stream=true,stream_options=new {include_usage=true}};
             TokenStats? stats=null;
-            try{stats=await Stream(payload,h.Context,Receive,stream.Token,thinking,enabled?calls:null,busy);}
+            ConversationTaskReview? review=null;
+            try{
+                stats=await Stream(payload,h.Context,Receive,stream.Token,thinking,enabled?calls:null,busy);
+                if(taskSession!=null && calls.Count==0 && text.Length>0 && !stream.IsCancellationRequested){
+                    checkingTasks?.Invoke();
+                    review=await AuditTasks(model,h.Context,taskSession,text.ToString(),receipts,stream.Token);
+                }
+            }
             catch(Exception ex) when(stream.IsCancellationRequested && !ct.IsCancellationRequested &&
                 ex is OperationCanceledException or IOException or HttpRequestException or ObjectDisposedException){}
             ct.ThrowIfCancellationRequested();
-            if(steering?.End(calls.Count==0)==true){
+            var reviewedTasks=review!=null?taskSession!.Evaluate(review):null;
+            var unresolved=reviewedTasks?.Where(task=>task.Status=="open" &&
+                (review!.Checks.Any(check=>check.Id==task.Id) || review.NewTasks.Any(next=>
+                    string.Equals(next.Requirement.Trim(),task.Requirement,StringComparison.OrdinalIgnoreCase)))).ToArray()??[];
+            bool repair=!repaired && unresolved.Length>0 && tools?.ResearchClosed!=true;
+            if(steering?.End(calls.Count==0 && !repair)==true){
                 busy?.Invoke(false);
                 if(text.Length>0)history.Add(new {role="assistant",content=text.ToString()});
                 continue;
             }
-            if(calls.Count==0)return stats;
+            if(calls.Count==0){
+                if(taskSession!=null){
+                    taskSession.Tasks=reviewedTasks??taskSession.Unchecked();
+                    if(repair){
+                        repaired=true;
+                        history.Add(new {role="assistant",content=text.ToString()});
+                        history.Add(new {role="system",content="The completion check found remaining work. Address the listed items if possible within the current request and existing permissions, then answer the full request. State any blocker accurately.\n"+Checklist(unresolved,h.Context)});
+                        continue;
+                    }
+                    delta(TaskReply(text.ToString(),review,taskSession.Tasks));
+                }
+                return stats;
+            }
             round++;
             if(tools==null || (desktopOnly ? calls.Count!=1 || calls.Values.First().Name!="computer_use" : tools.Events.Count+calls.Count>6)
                 || calls.Values.Any(c=>c.Id.Length==0 || c.Name.Length==0)
                 || calls.Values.Select(c=>c.Id).Distinct().Count()!=calls.Count)throw new InvalidDataException("Invalid or excessive tool requests.");
             history.Add(new {role="assistant",content=text.ToString(),tool_calls=calls.Values.Select(c=>new {
                 id=c.Id,type="function",function=new {name=c.Name,arguments=c.Args.ToString()}}).ToArray()});
-            if(text.Length>0)delta("\n\n");
+            if(text.Length>0 && taskSession==null)delta("\n\n");
             byte[]? screenshot=null;
             foreach(var c in calls.Values)
             {
-                var result=steering?.Pending==true?"Skipped because the user redirected this task.":await tools.Execute(c.Name,c.Args.ToString(),ct);
+                bool redirected=steering?.Pending==true;
+                int previousEvents=tools.Events.Count;
+                var result=redirected?"Skipped because the user redirected this task.":await tools.Execute(c.Name,c.Args.ToString(),ct);
+                if(taskSession!=null && tools.Events.Count>previousEvents)
+                    AddTaskReceipt(receipts,c.Name,tools.Events[^1],result);
                 history.Add(new {role="tool",tool_call_id=c.Id,content=result});
                 if(tools.Blocked)throw new InvalidDataException(result);
                 screenshot=tools.TakeImage()??screenshot;

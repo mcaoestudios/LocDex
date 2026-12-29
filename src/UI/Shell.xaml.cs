@@ -122,6 +122,7 @@ public partial class Shell : Window
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--followup-check"))return CheckFollowUps(app);
         if(args is ["--basalt-release-check",var fixture])return CheckBasaltReleaseInstall(fixture).GetAwaiter().GetResult();
+        if(args.Contains("--conversation-task-check"))return Task.Run(CheckConversationTasks).GetAwaiter().GetResult();
         if(args.Contains("--upgrade-check"))return CheckUpgrade(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
