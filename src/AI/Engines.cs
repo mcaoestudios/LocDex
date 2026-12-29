@@ -13,6 +13,7 @@ namespace LocDex;
 
 public sealed class EngineProfile
 {
+    public string InstalledVersion {get;set;}="";
     public string InstallFolder {get;set;}="";
     public List<string> ModelFolders {get;set;}=[];
     internal EngineProfile Copy(){
@@ -66,7 +67,7 @@ public partial class Shell
     Process? ownedEngine;
     bool Owned=>ownedEngine is {HasExited:false};
     bool EngineRunning=>Owned || selected!=null || runningEngines.TryGetValue(Basalt.Engine,out var port) && port==Profile.Port;
-    bool EngineBusy=>connecting || stoppingEngine || installing || espSaving;
+    bool EngineBusy=>connecting || stoppingEngine || installing || espSaving || updatingBasalt;
     CancellationTokenSource? engineStart;
     bool stoppingEngine,installing;
     void ConfigureEngine(){
@@ -80,9 +81,12 @@ public partial class Shell
         DisplayModel();
     }
     async Task InitialEngine(){
+        bool recoverStart;
+        try{recoverStart=await RecoverBasaltUpdate();}
+        catch(Exception ex){desktop.Notice(this,"Basalt update recovery needs attention. "+ex.Message,"Basalt recovery");return;}
         await DetectEngines(true);
         if(closing)return;
-        await Connect(start:Profile.Auto && Profile.Program!="");
+        await Connect(start:(recoverStart || Profile.Auto) && Profile.Program!="");
         if(selected==null && Profile.Program=="" && !library.Engines.Configured && !inSettings && !closing)Page("Models");
     }
     static string Signature(EngineProfile p,byte[]? profileBytes=null){
@@ -244,8 +248,9 @@ public partial class Shell
         if(selected==null && !closing)desktop.Notice(this,connection,"Start AI");
     }
 
-    async Task<bool> StopExternal(){
-        if(EngineBusy || Owned || !EngineRunning || closing)return false;
+    async Task<bool> StopExternal()=>await StopExternal(false);
+    async Task<bool> StopExternal(bool forUpdate){
+        if((EngineBusy && !forUpdate) || Owned || !EngineRunning || closing)return false;
         string engine=Basalt.Engine;
         int port=Profile.Port;
         const string busy="The server is busy or loading a model. Wait for active and queued work to finish, then try Stop AI again.";
@@ -262,7 +267,7 @@ public partial class Shell
         UpdateSend();
         bool stopping=false;
         try{
-            using var server=await Task.Run(()=>ExternalServer.Open(engine,port));
+            using var server=await Task.Run(()=>forUpdate?ExternalServer.OpenForUpdate(Profile):ExternalServer.Open(engine,port));
             bool CurrentServer()=>!closing && !Owned && revision==connectionRevision && engine==Basalt.Engine &&
                 port==Profile.Port && !server.HasExited;
             async Task<bool> StillListening()=>await Task.Run(()=>ExternalServer.Listener(port))==server.Id && CurrentServer();
@@ -270,7 +275,7 @@ public partial class Shell
             var model=await Basalt.Health(check.Token);
             if(model.Loading || !await Basalt.ServerIdle(check.Token) || LocalWork())return Reject(busy);
             if(!CurrentServer())return Reject(changed);
-            if(!desktop.Confirm(this,$"Stop the external {engine} server on 127.0.0.1:{port}?\n\n{server.ProcessName}.exe · PID {server.Id}\n\nLocDex will unload the model and end this server process. Other apps using it will disconnect and its live cache will be cleared.\n\nChoose Start AI afterwards to run {engine} through LocDex.","Stop external "+engine+"?"))return false;
+            if(!forUpdate && !desktop.Confirm(this,$"Stop the external {engine} server on 127.0.0.1:{port}?\n\n{server.ProcessName}.exe · PID {server.Id}\n\nLocDex will unload the model and end this server process. Other apps using it will disconnect and its live cache will be cleared.\n\nChoose Start AI afterwards to run {engine} through LocDex.","Stop external "+engine+"?"))return false;
             if(!await StillListening())return Reject(changed);
             using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var now=await Basalt.Health(limit.Token);
@@ -283,7 +288,7 @@ public partial class Shell
             if(!CurrentServer())return Reject(changed);
             // End only the pinned, verified listener. Its launcher and other processes are out of scope.
             stopping=true;
-            server.Kill();
+            server.Kill(entireProcessTree:forUpdate);
             await server.WaitForExitAsync(limit.Token);
             if(await Task.Run(()=>ExternalServer.Listener(port))!=0)
                 return Reject("The port is still in use. Another app may have restarted the server. Turn off its automatic restart, then refresh.");

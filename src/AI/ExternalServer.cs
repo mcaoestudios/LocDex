@@ -83,4 +83,18 @@ internal static class ExternalServer
             return process;
         }catch{process.Dispose();throw;}
     }
-}
+    internal static Process OpenForUpdate(EngineProfile profile){
+        var process=Open("Basalt",profile.Port);
+        try{
+            string? command=null;
+            if(!PcSetup.Query("cimv2",$"SELECT CommandLine FROM Win32_Process WHERE ProcessId={process.Id}",
+                row=>command=(string?)row.Properties_.Item("CommandLine").Value) || command==null)
+                throw new IOException("Could not verify the Basalt startup command.");
+            var args=Arguments(command);
+            int config=Array.IndexOf(args,"--config");
+            if(config<0 || config+1>=args.Length ||
+               !Path.GetFullPath(args[config+1]).Equals(Path.GetFullPath(profile.Config),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("The running Basalt uses another profile. Stop it in the app that started it.");
+            return process;
+        }catch{process.Dispose();throw;}
+    }}

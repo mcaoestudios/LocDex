@@ -106,6 +106,11 @@ public partial class Shell : Window
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args is ["--restart-after",var previous] && int.TryParse(previous,out int previousId) && previousId!=Environment.ProcessId){
+            try{using var process=System.Diagnostics.Process.GetProcessById(previousId);if(!process.WaitForExit(30000))return 1;}
+            catch(ArgumentException){}
+            args=[];
+        }
         var app = new Application();
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/Scrollbars.xaml",UriKind.Relative)});
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
@@ -123,6 +128,8 @@ public partial class Shell : Window
         if(args.Contains("--followup-check"))return CheckFollowUps(app);
         if(args is ["--basalt-release-check",var fixture])return CheckBasaltReleaseInstall(fixture).GetAwaiter().GetResult();
         if(args.Contains("--conversation-task-check"))return Task.Run(CheckConversationTasks).GetAwaiter().GetResult();
+        if(args.Contains("--basalt-active-check"))return CheckActiveBasalt(app);
+        if(args.Contains("--basalt-swap-check"))return CheckBasaltSwap().GetAwaiter().GetResult();
         if(args.Contains("--upgrade-check"))return CheckUpgrade(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
@@ -505,6 +512,7 @@ public partial class Shell : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
+        if(updatingBasalt){e.Cancel=true;return;}
         if(transferringWorkspace){e.Cancel=true;desktop.Notice(this,"Wait for the workspace transfer to finish.","Workspace");}
         else if(espSaving){e.Cancel=true;desktop.Notice(this,"Wait for the ESP change to finish before closing LocDex.","ESP");}
         else if(stoppingEngine){e.Cancel=true;desktop.Notice(this,"Wait for Stop AI to finish before closing LocDex.","Stop AI");}

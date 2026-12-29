@@ -16,7 +16,7 @@ public partial class Shell
     string basaltReleaseStatus="Check for a Windows release.";
 
     async Task CheckBasaltRelease(){
-        if(checkingBasaltRelease || installing)return;
+        if(checkingBasaltRelease || installing || updatingBasalt || File.Exists(BasaltJournal))return;
         var saved=library.Engines.Basalt;
         var current=Baseline(saved);
         if(current==null)return;
@@ -58,7 +58,8 @@ public partial class Shell
         if(!PcSetup.Local(p.Program) || !PcSetup.Local(p.Config) ||
             !SameLocation(Path.GetFileName(p.Program),"basalt.exe"))return null;
         var root=EngineSetup.Root(p.Program);
-        return SameLocation(Directory.GetParent(root)?.Name??"","Basalt")?EngineSetup.VersionOf(root,"Basalt"):null;
+        return Version.TryParse(p.InstalledVersion,out var installed)?installed:
+            SameLocation(Directory.GetParent(root)?.Name??"","Basalt")?EngineSetup.VersionOf(root,"Basalt"):null;
     }
 
     async Task InstallBasaltRelease(){
@@ -72,25 +73,23 @@ public partial class Shell
             desktop.Notice(this,"This update requires a profile stored inside the version folder. Configure this custom installation manually.","Basalt update");
             return;
         }
-        installing=true;
+        updatingBasalt=true;
         RefreshEngineControls();
         try{
-            using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(8));
-            await StageBasalt(release,saved,relative,timeout.Token);
-            basaltRelease=null;
-            basaltReleaseStatus=$"Basalt {release.Version} installed. Review its profile before switching.";
-            await DiscoverUpdate();
+            await UpdateActiveBasalt(release,saved,relative);
         }catch(Exception ex){
-            basaltReleaseStatus="Installation failed. Your current Basalt installation is still selected.";
-            if(!closing)desktop.Notice(this,ex is InvalidDataException or IOException?ex.Message:basaltReleaseStatus,"Basalt update");
+            basaltReleaseStatus="Basalt update failed. "+ex.Message;
+            if(!closing)desktop.Notice(this,basaltReleaseStatus,"Basalt update");
         }finally{
-            installing=false;
+            updatingBasalt=false;
             RefreshEngineControls();
             if(!closing && inSettings && PageTitle.Text=="Models")Page("Models");
         }
     }
-
     static async Task StageBasalt(BasaltRelease release,EngineProfile saved,string relative,CancellationToken ct){
+#if FLOW_TEST
+        if(testBasaltStage!=null){await testBasaltStage(release,saved,relative,ct);return;}
+#endif
         var parent=Directory.GetParent(EngineSetup.Root(saved.Program))!.FullName;
         AppPaths.CheckParents(saved.Config);
         var target=Path.Combine(parent,release.Version.ToString());
@@ -154,6 +153,9 @@ public partial class Shell
     }
 
     static async Task RunBasaltSetup(string program,string directory,CancellationToken ct,params string[] arguments){
+#if FLOW_TEST
+        if(testBasaltSetup!=null){await testBasaltSetup(directory,arguments);return;}
+#endif
         var command=new ProcessStartInfo(program){WorkingDirectory=directory,UseShellExecute=false,CreateNoWindow=true};
         foreach(var argument in arguments)command.ArgumentList.Add(argument);
         using var process=Process.Start(command)??throw new IOException("Could not start Basalt validation.");

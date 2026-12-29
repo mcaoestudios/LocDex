@@ -15,7 +15,7 @@ public partial class Shell
             FontWeight=FontWeights.SemiBold,Foreground=Paint("#FFFFFF")};
         AutomationProperties.SetLiveSetting(title,AutomationLiveSetting.Polite);
         body.Children.Add(title);
-        var status=new TextBlock{Text="Install the update and migrate your current profile.",TextWrapping=TextWrapping.Wrap,
+        var status=new TextBlock{Text="Stops Basalt, updates your active installation and profile, then restarts Basalt and LocDex. Keeps one rollback copy.",TextWrapping=TextWrapping.Wrap,
             Foreground=Paint("#BEBEBE"),Margin=new(0,8,0,12)};
         body.Children.Add(status);
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -36,19 +36,13 @@ public partial class Shell
                 return;
             }
             install.IsEnabled=dismiss.IsEnabled=false;
-            status.Text="Downloading Basalt, migrating your profile and validating the installation…";
+            status.Text="Stopping Basalt, installing the update and restarting…";
             try{
                 await InstallBasaltRelease();
                 status.Text=basaltReleaseStatus;
-                if(CurrentUpdate!=null){
-                    install.Content="Review updated profile";
-                    var review=new Button{Content="Review updated profile",Margin=new(8,0,0,0)};
-                    review.Click+=async (_,_)=>await ReviewProfileUpdate();
-                    actions.Children.Add(review);
-                }
             }finally{
                 dismiss.IsEnabled=true;
-                install.IsEnabled=false;
+                install.IsEnabled=!closing;
             }
         };
         actions.Children.Add(dismiss);
