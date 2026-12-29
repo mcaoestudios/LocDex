@@ -24,6 +24,8 @@ Troubleshooting covers occupied ports, missing dependencies, invalid profiles an
 
 LocDex checks newer Basalt version folders for the same relative profile and loopback port. Review the updated paths in Models before launching a changed configuration. The model menu and visible monitor refresh from the running server. Pending profiles show a separate count until approved.
 
+LocDex checks for stable Basalt releases at startup for versioned Basalt installations. In **Settings → Models**, use **Install** to download the verified Windows archive, set up its Python runtime with uv, and validate a copy of the current profile. The original engine, profile and packs stay in place. A failed installation removes the incomplete version. After installation, use **Review** to approve switching paths. For a profile outside its version folder, use the manual setup controls.
+
 ## Model server controls
 
 For an external server, choose the red **Stop AI** button and review the server details before confirming. Wait for active and queued work to finish. Stopping disconnects other clients and clears the live cache. Choose **Start AI** to run the server through LocDex.

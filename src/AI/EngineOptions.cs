@@ -51,6 +51,11 @@ public partial class Shell
         if(CurrentUpdate is {} update)Option("Basalt profile update",update.Config+" · "+update.Count+" models","Review…",()=>_=ReviewProfileUpdate());
         if(path!=null)Option("Use this installation",path,"Configure…",()=>_=ChooseEngineFile(false,path));
         Option("Existing launcher","For a local executable that starts the service without arguments.","Browse…",()=>_=ChooseEngineFile(true));
+        if(name=="Basalt" && Baseline(Profile)!=null){
+            if(basaltRelease is {} release && release.Version>Baseline(Profile))
+                Option("Basalt update",basaltReleaseStatus,$"Install {release.Version}",()=>_=InstallBasaltRelease());
+            else Option("Basalt update",basaltReleaseStatus,"Check now",()=>_=CheckBasaltRelease());
+        }
         Option(name+" releases","Install or update from the developer’s GitHub releases. Keep the same installation path to reuse your settings.","Open GitHub",()=>{
             try{Process.Start(new ProcessStartInfo(EngineSetup.ReleasesUrl(name)){UseShellExecute=true});}
             catch(Exception ex){desktop.Notice(this,ex.Message,"GitHub releases");}

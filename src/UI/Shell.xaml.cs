@@ -121,6 +121,7 @@ public partial class Shell : Window
         if(args.Contains("--path-check"))return CheckPaths();
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--followup-check"))return CheckFollowUps(app);
+        if(args is ["--basalt-release-check",var fixture])return CheckBasaltReleaseInstall(fixture).GetAwaiter().GetResult();
         if(args.Contains("--upgrade-check"))return CheckUpgrade(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
@@ -151,6 +152,7 @@ public partial class Shell : Window
             window.Loaded+=async(_,_)=>{
                 tray.Visible=true;
                 _=window.CheckGitHubAtStartup();
+                _=window.CheckBasaltRelease();
                 if(workspaceDir==WorkspaceHome){
                     window.ApplySetupFolders(AppContext.BaseDirectory);
                     await window.ImportSetupSelections();
