@@ -18,6 +18,20 @@ public partial class Shell
             var saved=new EngineProfile{Program=Path.Combine(old,"basalt.exe"),Config=Path.Combine(old,name)};
             File.Copy(source,saved.Config);
             byte[] original=File.ReadAllBytes(saved.Config);
+            var sample=System.Text.Encoding.UTF8.GetBytes("""{"models":[{"alias":"same","model":"pack","control-vector-scaled":"vector.gguf:1.0","control-vector-layer-range":[4,44],"cvec-mode":"project"}]}""");
+            var migrated=MigrateBasaltVectors(sample,saved.Config,new Version(0,12,0));
+            using(var parsed=JsonDocument.Parse(migrated)){
+                var m=parsed.RootElement.GetProperty("models")[0];
+                var a=m.GetProperty("adapter");
+                if(m.GetProperty("alias").GetString()!="same" || a.GetProperty("mode").GetString()!="project" ||
+                    a.GetProperty("scale").GetDouble()!=1 || a.GetProperty("layers")[0].GetInt32()!=4 ||
+                    a.GetProperty("layers")[1].GetInt32()!=44 || a.GetProperty("decode-only").GetBoolean() ||
+                    a.GetProperty("file").GetString()!=Path.Combine(old,"vector.gguf") ||
+                    m.TryGetProperty("cvec-mode",out _))throw new Exception("Vector behavior mapping failed.");
+            }
+            if(!migrated.SequenceEqual(MigrateBasaltVectors(migrated,saved.Config,new Version(0,12,0))))
+                throw new Exception("Migration is not idempotent.");
+            Console.WriteLine("PASS alias, vector path, scale, layers, project mode, prompt application and repeated migration");
             using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(6));
             try{
                 await StageBasalt(update with{Digest=new string('0',64)},saved,name,timeout.Token);
@@ -30,7 +44,7 @@ public partial class Shell
             try{
                 await StageBasalt(update,saved,name,timeout.Token);
                 string config=Path.Combine(parent,update.Version.ToString(),name);
-                if(!original.SequenceEqual(File.ReadAllBytes(config)))throw new Exception("Profile copy changed.");
+                if(!MigrateBasaltVectors(original,saved.Config,update.Version).SequenceEqual(File.ReadAllBytes(config)))throw new Exception("Profile copy changed.");
                 Console.WriteLine("PASS official archive installed side by side");
             }catch(InvalidDataException ex) when(ex.Message.Contains("setup failed")){
                 if(Directory.EnumerateDirectories(parent).Count()!=1)throw;

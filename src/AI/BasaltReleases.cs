@@ -124,7 +124,7 @@ public partial class Shell
                 throw new InvalidDataException("The Basalt archive layout is unsupported.");
             var config=Path.Combine(extracted,relative+".locdex-pending.json");
             Directory.CreateDirectory(Path.GetDirectoryName(config)!);
-            File.Copy(saved.Config,config);
+            await File.WriteAllBytesAsync(config,MigrateBasaltVectors(await File.ReadAllBytesAsync(saved.Config,ct),saved.Config,release.Version),ct);
             using(var profile=JsonDocument.Parse(await File.ReadAllBytesAsync(config,ct)))
                 if(EngineSetup.ProfilePort("Basalt",profile.RootElement,saved.Port)!=saved.Port)
                     throw new InvalidDataException("The Basalt profile must keep its current loopback port.");
