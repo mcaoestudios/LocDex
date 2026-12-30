@@ -4,6 +4,8 @@
 
 LocDex is a C# and WPF desktop application targeting .NET 10 on Windows x64. It owns the interface, chat history, voice sessions, project permissions and tool execution. A separate local server owns model configuration and language inference. This separation lets you upgrade the server, change models or use an already running engine without reinstalling LocDex.
 
+The prepared 0.25.10 source adds [agent workflow integration](INTEGRATION.md). It has not yet been compiled or validated. Measurements elsewhere in this document describe earlier builds and do not establish the resource use of these changes.
+
 ## From a prompt to a reply
 
 ```mermaid

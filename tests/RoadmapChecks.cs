@@ -32,7 +32,8 @@ public partial class Shell
             Console.WriteLine("PASS Concurrent local requests");
             var replies=new System.Text.StringBuilder();
             await Basalt.Chat(state.Name,[new Turn("Inspect the following code for bugs and identify the cause in one sentence. int Divide(int x) => x / 0;",[])],
-                root.FullName,false,p=>replies.Append(p),ct,tools:new ProjectTools(root.FullName,"review",_=>Task.FromResult(ProjectTools.Grant.Denied)).ReadOnlyChild());
+                root.FullName,false,p=>replies.Append(p),ct,tools:new ProjectTools(root.FullName,"review",r=>Task.FromResult(
+                    r.Description.StartsWith("Read applicable project instructions",StringComparison.Ordinal)?ProjectTools.Grant.Manual:ProjectTools.Grant.Denied)).ReadOnlyChild());
             if(!replies.ToString().Contains("zero",StringComparison.OrdinalIgnoreCase))return 8;
             Console.WriteLine("PASS Live reviewer request with restricted tools");
             if(LocalRelease(Path.GetFullPath("installer"))==null)return 7;

@@ -24,6 +24,7 @@ public partial class Shell
         ("Local AI","\uE90F","Models","connection check diagnostics capabilities crash restart installation folders locations model paths directories Strata Basalt start stop force setup engine backend port launcher profile ESP configuration service"),
         ("Local AI","\uEA18",AgentSettings,"project permissions access automatic review ask approval approve for me full remember my choices sandbox commands PowerShell computer use task timeout work preferences"),
         ("Local AI","\uE9D9","Usage","cache context window tokens draft message count"),
+        ("Local AI","\uE945",KnowledgeConnectionsPage,"live source index retrieval shared durable memory Node Python global AGENTS instructions connections paths"),
 
         ("Workspace & data","\uE8B7","Projects","current folder edit create pin hidden restore remove workspace"),
         ("Workspace & data","\uE8A5","Git","github gitlab bitbucket remotes account clone push pull fetch stage commit branch repository worktree issues pull requests"),
@@ -237,6 +238,7 @@ public partial class Shell
                 BackupOptions();
                 break;
             case "Memory":
+                Link(KnowledgeConnectionsPage,"Configure the source index, external durable memory and global instructions.");
                 SettingsHeading("Conversation context");
                 ToggleOption("Semantic recall","Use your selected local model to suggest related terms when searching shared transcripts and permitted project memory. Adds a short local request. Exact search stays available.",library.SemanticRecall,()=>library.SemanticRecall=!library.SemanticRecall);
                 ToggleOption("Summarise long chats","When a chat exceeds the model budget, summarise the original goal and recent omitted exchanges locally. Fall back to excerpts if unavailable. Saved messages stay intact.",library.SmartCompaction,()=>library.SmartCompaction=!library.SmartCompaction);
@@ -267,11 +269,16 @@ public partial class Shell
                 Option("Longer research","Choose where follow-up pages appear. With Ask, the web approval includes a tab option.",library.LongResearch,
                     picker:b=>Popup(b,[("Ask",()=>ViewMode("Ask")),("Background",()=>ViewMode("Background")),("Show tabs",()=>ViewMode("Show tabs"))]));
                 SettingsHeading("Website interaction");
-                ToggleOption("Browser automation","Allow requests to interact with websites. Sign-in, consent and submission stay with you.",library.AllowAutomationRequests,()=>library.AllowAutomationRequests=!library.AllowAutomationRequests);
+                ToggleOption("Browser automation","Allow Computer Use to click, type, navigate and scroll in supported browser windows. Checked before every action, including during an approved request. Turning this off leaves web research and passive window inspection available. Computer Use approval and sensitive-action restrictions still apply.",library.AllowAutomationRequests,()=>library.AllowAutomationRequests=!library.AllowAutomationRequests);
                 break;
             case AgentSettings:
+                Link(KnowledgeConnectionsPage,"Configure the existing source index, durable memory and global instructions.");
+                Option("Command sessions","Inspect, poll, send input to or stop commands owned by this Code conversation. Existing permissions apply.","Open",ShowCommandSessions);
                 SettingsHeading("Tasks");
                 int[] durations=[5,15,30,60,120,0];
+                int[] actionLimits=[16,32,64,128];
+                Option("Tool actions per reply","Applies to new replies and specialists. At the limit, report remaining work. Permissions and task timeout still apply.",Math.Clamp(library.ToolActionLimit,6,128).ToString(),picker:b=>
+                    Popup(b,actionLimits.Select<int,(string,Action?)>(n=>(n.ToString(),(Action?)(()=>Change(()=>library.ToolActionLimit=n)))).ToArray(),"Tool actions per reply"));
                 Option("Task timeout","Applies to new tasks, including time spent waiting for approval.",library.TimeoutMinutes==0?"Unlimited":library.TimeoutMinutes+" min",picker:b=>
                     Popup(b,durations.Select<int,(string,Action?)>(m=>(m==0?"Unlimited":m+" min",(Action?)(()=>Change(()=>library.TimeoutMinutes=m)))).ToArray(),"Task timeout"));
                 SettingsHeading("Files and commands");
@@ -321,6 +328,9 @@ public partial class Shell
             case "Notifications":
                 ToggleOption("Task notifications","Notify when a background task finishes, fails or times out.",library.TaskNotifications,()=>library.TaskNotifications=!library.TaskNotifications);
                 ToggleOption("Message saved","Play a Windows sound after saving a message.",library.SaveSound,()=>library.SaveSound=!library.SaveSound);
+                break;
+            case KnowledgeConnectionsPage:
+                KnowledgeConnections();
                 break;
             case "Accessibility":
                 ToggleOption("High contrast","Darken the workspace and outline the composer.",library.Contrast,()=>library.Contrast=!library.Contrast);
@@ -381,6 +391,13 @@ public partial class Shell
                 Option("Workspace",storage,File.Exists(storage)?"Saved":"In memory");
                 Option("Model",connection,"Check",()=>_=DiagnoseEngine());
                 Option("Browser","Private WebView2 research browser.",library.AllowResearchRequests?"On":"Off");
+                Option("Runtime diagnostics","Local stage, outcome and exception-type records. Commands, prompts, headers and credentials are excluded. The log is capped at 1 MiB.","View",()=>{
+                    try{
+                        AppPaths.CheckParents(RuntimeDiagnostics.FilePath);
+                        OutputPreview(new WorkOutput("Runtime diagnostics","Text",File.Exists(RuntimeDiagnostics.FilePath)?
+                            ContextMemory.Clip(File.ReadAllText(RuntimeDiagnostics.FilePath),24000):"No diagnostic events recorded."));
+                    }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){desktop.Notice(this,ex.Message,"Diagnostics unavailable");}
+                });
                 SettingsHeading("Hardware");
                 Option("Hardware detected at setup",PcSetup.Description(),"This PC");
                 Option("Hardware sensors","Uses available Windows, GPU driver and LibreHardwareMonitor or OpenHardwareMonitor readings. No drivers are installed. Missing values appear as —.","Check",async ()=>{
@@ -397,7 +414,7 @@ public partial class Shell
             case "About LocDex":
                 Option("LocDex","Local AI desktop workspace",typeof(Shell).Assembly.GetName().Version!.ToString(3));
                 Option("Build details","Features, setup, verification and testing history.","Read",ShowBuildDetails);
-                Option("Local inference","Basalt or Strata handles local replies and project requests.");
+                AboutBackendVersions();
                 Link("Updates","Check GitHub or a local installer folder.");
                 Link("System status","Check hardware and Windows components.");
                 break;

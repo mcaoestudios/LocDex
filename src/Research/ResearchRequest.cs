@@ -2,12 +2,13 @@ using System.Text.RegularExpressions;
 
 namespace LocDex;
 
-// Routing only. A match can remove project tools, never grant network access.
+// Recognise public lookups without treating a request to skip the web as one.
 internal static class ResearchRequest
 {
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.NonBacktracking;
     static readonly Regex Lookup=new(@"\b(?:check|read|find|search|research|look\s*up|browse|summari[sz]e|verify|compare|see|fetch)\b",Options);
     static readonly Regex Web=new(@"\b(?:online|web|internet|websites?|forums?|news)\b",Options);
+    static readonly Regex SkipWeb=new(@"\b(?:no need (?:to|for)|do not|don['’]t|does not need|doesn['’]t need|do not need|don['’]t need|no|without|skip)\s+(?:to\s+)?(?:use\s+|search\s+|browse\s+)?(?:the\s+)?(?:web|internet|online)(?:\s+search)?\b",Options);
     static readonly Regex Site=new(@"\b(?:https?://|www\.|r/\w|reddit\b|[a-z0-9-]+\.(?:com|org|net|io|dev|ai|co\.uk)\b)",Options);
     static readonly Regex Question=new(@"\b(?:tell me|what|who|when|where|how|latest|opinions?|reviews?)\b",Options);
     static readonly Regex Correction=new(@"^\s*(?:no\b|instead\b|try\b|use\b|i meant\b|that.?s\b)",Options);
@@ -15,6 +16,7 @@ internal static class ResearchRequest
 
     internal static bool IsLookup(string text)
     {
+        if(SkipWeb.IsMatch(text))return false;
         bool site=Site.IsMatch(text);
         return ((site && (Question.IsMatch(text) || Correction.IsMatch(text))) || ((site || Web.IsMatch(text)) && Lookup.IsMatch(text)))
             && !Mixed.IsMatch(text);

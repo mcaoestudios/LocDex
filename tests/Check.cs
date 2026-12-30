@@ -75,6 +75,7 @@ public partial class Shell
             var shell = new Shell(path) { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
             shell.Show();
             CheckReorder(fixture.FullName);
+            CheckBenchmarkResults(fixture.FullName);
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(shell.Dispatcher));
             void SubmitAndWait()
             {

@@ -52,7 +52,7 @@ public partial class Shell
             await RunSpecialist(chat,(string)roles.SelectedItem,prompt.Text.Trim()+context);
     }
 
-    async Task RunSpecialist(Chat chat,string role,string task)
+    async Task RunSpecialist(Chat chat,string role,string task,string? reviewOf=null,Dictionary<string,string>? reviewFiles=null)
     {
         if(selected==null || connecting || BusyChat(chat) || chat.General || !ReferenceEquals(chat,Current))return;
         using var cancel=new CancellationTokenSource();
@@ -60,6 +60,8 @@ public partial class Shell
         var tools=ToolsFor(chat,cancel.Token,projectTask:true);
         if(tools==null)return;
         var job=new Job(chat,chat.Turns,selected,cancel);
+        job.ReviewOf=reviewOf;
+        job.ReviewFiles=reviewFiles??new(StringComparer.OrdinalIgnoreCase);
         WireWorkspace(job,tools);
         jobs.Add(chat.Turns,job);
         running??=cancel;
@@ -67,7 +69,7 @@ public partial class Shell
         try
         {
             await Task.Run(()=>tools.Consult!(role,task,cancel.Token));
-            job.Status="Completed";
+            job.Status=job.Agents.Any(agent=>agent.ReviewOf==null) && job.Agents.Where(agent=>agent.ReviewOf==null).All(agent=>agent.Accepted)?"Completed":"Needs review";
         }
         catch(Exception ex)
         {

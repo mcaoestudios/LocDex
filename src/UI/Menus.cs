@@ -174,6 +174,7 @@ public partial class Shell
                 ("Copy working directory",!Current.General?()=>desktop.Copy(Primary(Current.Folder)):null),
                 ("-",null), ("Search chats\tCtrl+K", () => ChatAction(Search))],
             "View" => [
+                ("Local job conversations", ShowLocalJobs),
                 ("Open command menu\tCtrl+Shift+P",()=>ChatAction(()=>ShowPicker(PickerKind.Commands))),
                 ("Find\tCtrl+F",()=>ChatAction(ShowFind)),
                 ("Find next\tF3",()=>ChatAction(()=>{if(!FindBar.IsVisible)ShowFind();else MoveMatch(1);})),

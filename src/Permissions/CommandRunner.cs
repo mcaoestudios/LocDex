@@ -43,6 +43,23 @@ internal static class CommandRunner
     }
 
     internal record Result(int Code,string Output);
+    internal static async Task<(ProcessStartInfo Info,FileStream? Sandbox)> SessionInfo(string cwd,bool unrestricted,string command,CancellationToken ct){
+        if(!PcSetup.Local(cwd) || !Directory.Exists(cwd))throw new IOException("Choose a local project folder.");
+        cwd=Path.GetFullPath(cwd);
+        string executable=unrestricted?PowerShell:AppPaths.Child(AppPaths.Home,"Runtime","0.177.4","codex.exe");
+        FileStream? sandbox=unrestricted?null:await OpenSandbox(executable,ct);
+        try{
+            var info=ProcessInfo(executable,cwd);
+            if(!unrestricted){
+                info.Environment["CODEX_HOME"]=Directory.CreateDirectory(AppPaths.Child(AppPaths.Home,"Sandbox")).FullName;
+                foreach(string arg in new[]{"-c","windows.sandbox=mxc","sandbox","--include-managed-config","--permission-profile",":workspace","-C",cwd,"--",PowerShell})info.ArgumentList.Add(arg);
+            }
+            string encoded=Convert.ToBase64String(Encoding.UTF8.GetBytes(command));
+            foreach(string arg in new[]{"-NoLogo","-NoProfile","-Command",
+                "[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+encoded+"'))));$locdexCommandSucceeded=$?;if($null -ne $LASTEXITCODE){exit $LASTEXITCODE};if(!$locdexCommandSucceeded){exit 1}"})info.ArgumentList.Add(arg);
+            return(info,sandbox);
+        }catch{sandbox?.Dispose();throw;}
+    }
     static async Task<Result> Run(ProcessStartInfo info,string input,CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -85,11 +102,60 @@ internal static class CommandRunner
                 }
                 [Console]::Write($page.ToString())
             }
+            'search_file' {
+                $search=ConvertFrom-Json -InputObject $job.value
+                if(!$search.query -or $search.query.Length -gt 200 -or $search.start_line -lt 1){throw 'Invalid text search.'}
+                $file=[IO.File]::OpenRead($job.path)
+                try {
+                    if($file.Length -gt 2097152){throw 'Text search supports files up to 2 MiB.'}
+                    $reader=[IO.StreamReader]::new($file,[Text.UTF8Encoding]::new($false,$true))
+                    $lineNumber=0;$shown=0;$bytes=0;$more=$false
+                    while($null -ne ($line=$reader.ReadLine())){
+                        $lineNumber++
+                        if($line.Contains([char]0)){throw 'Binary file.'}
+                        if($lineNumber -lt $search.start_line){continue}
+                        if($line.IndexOf([string]$search.query,[StringComparison]::OrdinalIgnoreCase) -lt 0){continue}
+                        if($shown -ge 50){$more=$true;break}
+                        $entry="$lineNumber`: $line"
+                        $size=[Text.Encoding]::UTF8.GetByteCount($entry)+2
+                        if($bytes+$size -gt 12000){
+                            if($shown -eq 0){throw 'A matching line exceeds the output limit. Inspect this file in a source editor.'}
+                            $more=$true;break
+                        }
+                        [Console]::WriteLine($entry);$bytes+=$size;$shown++
+                    }
+                    if($more){[Console]::WriteLine("[More matches. Continue with the same name/query and start_line=$lineNumber.]")}
+                    elseif($shown -eq 0){[Console]::WriteLine('[No matches in this range.]')}
+                } finally {$file.Dispose()}
+            }
             'read_file' {
                 $file=[IO.File]::OpenRead($job.path)
                 try {
-                    if($file.Length -gt 65536){throw 'File exceeds 64 KiB.'}
+                    $section=if($job.value){ConvertFrom-Json -InputObject $job.value}else{$null}
+                    if($section){
+                        if($file.Length -gt 2097152){throw 'Section reads support files up to 2 MiB.'}
+                        if($section.start_line -lt 1 -or $section.line_count -lt 1 -or $section.line_count -gt 200){throw 'Invalid section range.'}
+                    }elseif($file.Length -gt 65536){throw 'File exceeds 64 KiB. Use start_line and line_count to read a section.'}
                     $reader=[IO.StreamReader]::new($file,[Text.UTF8Encoding]::new($false,$true))
+                    if($section){
+                        $lineNumber=0;$shown=0;$bytes=0;$more=$false
+                        while($null -ne ($line=$reader.ReadLine())){
+                            $lineNumber++
+                            if($lineNumber -lt $section.start_line){continue}
+                            if($shown -ge $section.line_count){$more=$true;break}
+                            if($line.Contains([char]0)){throw 'Binary file.'}
+                            $entry="$lineNumber`: $line"
+                            $size=[Text.Encoding]::UTF8.GetByteCount($entry)+2
+                            if($bytes+$size -gt 12000){
+                                if($shown -eq 0){throw 'This line exceeds the section output budget. Use a source editor to inspect it.'}
+                                $more=$true;break
+                            }
+                            [Console]::WriteLine($entry);$bytes+=$size;$shown++
+                        }
+                        if($more){[Console]::WriteLine("[More content. Continue with start_line=$lineNumber.]")}
+                        elseif($shown -eq 0){[Console]::WriteLine('[No lines in this range.]')}
+                        break
+                    }
                     $value=$reader.ReadToEnd()
                     if($value.Contains([char]0)){throw 'Binary file.'}
                     [Console]::Write($value)
@@ -103,8 +169,11 @@ internal static class CommandRunner
                     $reader=[IO.BinaryReader]::new($file)
                     $prior=$reader.ReadBytes([int]$file.Length)
                     $old=$utf8.GetBytes($job.expected)
-                    if([Convert]::ToBase64String($prior) -cne [Convert]::ToBase64String($old)){throw 'File changed or encoding differs.'}
+                    $hasBom=$prior.Length -ge 3 -and $prior[0] -eq 239 -and $prior[1] -eq 187 -and $prior[2] -eq 191
+                    $content=if($hasBom){if($prior.Length -eq 3){[byte[]]@()}else{[byte[]]$prior[3..($prior.Length-1)]}}else{$prior}
+                    if([Convert]::ToBase64String([byte[]]$content) -cne [Convert]::ToBase64String($old)){throw 'File changed or encoding differs.'}
                     $bytes=$utf8.GetBytes($job.value)
+                    if($hasBom){$bytes=[byte[]](@(239,187,191)+$bytes)}
                     $file.Position=0
                     try {
                         $file.Write($bytes,0,$bytes.Length)
@@ -133,7 +202,7 @@ internal static class CommandRunner
     internal static async Task<Result> Execute(string cwd,bool unrestricted,string kind,string path,string value,bool replace,CancellationToken ct,string? expected=null,int offset=0)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(3));
+        if(kind!="run_command")timeout.CancelAfter(TimeSpan.FromMinutes(3));
         var token=timeout.Token;
         if(!PcSetup.Local(cwd) || !Directory.Exists(cwd))throw new IOException("Choose a local project folder.");
         cwd=Path.GetFullPath(cwd);

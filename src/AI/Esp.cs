@@ -109,6 +109,8 @@ public partial class Shell
         if(Signature(p,bytes)!=p.Fingerprint)throw new InvalidDataException("Your server profile changed. Review it in Models first.");
         var file=EspProfile.VectorPath(Path.GetDirectoryName(storage)!);
         var generated=EspProfile.Build(Basalt.Engine,bytes,enabled,file);
+        if(Basalt.Engine=="Basalt" && Version.TryParse(p.InstalledVersion,out var version))
+            generated=MigrateBasaltVectors(generated,p.Config,version);
         return new EspProfile(p,generated,file);
     }
 

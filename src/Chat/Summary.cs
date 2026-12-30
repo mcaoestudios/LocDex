@@ -4,7 +4,17 @@ using System.Windows.Media;
 
 namespace LocDex;
 
-public record AgentActivity(string Name,string Task,string Status,string Model,string Result);
+public record AgentActivity(string Name,string Task,string Status,string Model,string Result){
+    public string Id {get;init;}=Guid.NewGuid().ToString("N");
+    public string? ReviewOf {get;init;}
+    public Dictionary<string,string> ReviewedFiles {get;init;}=new(StringComparer.OrdinalIgnoreCase);
+    public bool Accepted {get;set;}
+    public bool SourceReadObserved {get;init;}
+    public string? ReviewRoot {get;init;}
+    public int Revision {get;init;}=1;
+    public int ReviewRevision {get;init;}=1;
+    public string[] PriorReports {get;init;}=[];
+}
 public record WorkOutput(string Title,string Kind,string Content){
     internal SessionEdit? Edit {get;init;}
 }
@@ -93,7 +103,14 @@ public partial class Shell
         }
         if(log.Steps.Count==0 && session.Count==0) SummaryLine("No agent activity yet");
         foreach(var step in log.Steps) SummaryLine(step.Status+" · "+step.Task,true);
-        var agentsForChat=session.SelectMany(j=>j.Agents).Concat(log.Agents).ToList();
+        var agentsForChat=session.SelectMany(j=>j.Agents).Concat(log.Agents).DistinctBy(agent=>agent.Id).ToList();
+        foreach(var agent in agentsForChat.Where(agent=>agent.Accepted && agent.ReviewOf==null)){
+            var acceptedReview=agentsForChat.LastOrDefault(review=>review.ReviewOf==agent.Id && review.ReviewRevision==agent.Revision && review.Accepted);
+            if(acceptedReview==null){
+                agent.Accepted=false;
+            }
+            else TrackAcceptedReview(agent,acceptedReview);
+        }
         SummarySection("\uE716","Subagents",agentsForChat.Count);
         if(!Current.General && Available(Current) && library.Projects.Contains(Current.Folder) && !BusyChat(Current))
         {
@@ -109,7 +126,7 @@ public partial class Shell
             if(agents.Count==0) continue;
             SummaryLine($"{label} · {agents.Count}");
             foreach(var a in agents)
-                SummaryAction("\uE77B",a.Name+" · "+a.Status,()=>AgentDetails(a),a.Task);
+                SummaryAction("\uE77B",a.Name+" · "+(a.Accepted?"Accepted by lead":a.Status=="Accepted by lead"?"Needs review":a.Status),()=>AgentDetails(a),a.Task);
         }
         var sessionFiles=session.SelectMany(j=>j.Outputs).ToList();
         SummarySection("\uE8A5","Outputs",log.Outputs.Count+sessionFiles.Count);
@@ -153,5 +170,7 @@ public partial class Shell
         SummaryLine(agent.Task,true);
         SummarySection("\uE8A5","Result");
         SummaryLine(string.IsNullOrEmpty(agent.Result)?"No result yet":agent.Result,true);
+        if(agent.ReviewOf==null && agent.Status=="Needs review")
+            SummaryLine("The lead has not accepted this work. It must resolve the review findings before claiming completion.");
     }
 }

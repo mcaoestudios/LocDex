@@ -10,6 +10,7 @@ using Microsoft.Win32;
 namespace LocDex;
 
 public record Turn(string Text, string[] Files, string? AttachmentId = null,string? Model=null,TokenStats? Stats=null,ReplyWork? Work=null);
+public record TaskRecovery(string State,string Model,string[] Requests,ConversationTask[] Tasks,string[] Activity,string Draft,DateTime SavedAt);
 public record Chat(string Folder, List<Turn> Turns)
 {
     public List<Turn> FollowUps {get;init;}=[];
@@ -18,6 +19,7 @@ public record Chat(string Folder, List<Turn> Turns)
     public bool QueuePaused {get;set;}=true;
     public string Folder { get; set; } = Folder;
     public Guid MemoryId {get;init;}=Guid.NewGuid();
+    public TaskRecovery? Recovery {get;set;}
     [System.Text.Json.Serialization.JsonIgnore]
     public List<LearnedNote> Learned {get;init;}=[];
     public bool ExcludeLearning {get;set;}
@@ -61,6 +63,7 @@ public record Library(List<string> Projects, List<Chat> Chats)
     public bool AllowAutomationRequests { get; set; }
     public bool AllowFiles { get; set; } = true;
     public int TimeoutMinutes {get;set;}=15;
+    public int ToolActionLimit {get;set;}=32;
     public bool TrayMinimise {get;set;}
     public bool TaskNotifications {get;set;}=true;
     public bool SaveSound { get; set; }
@@ -106,10 +109,24 @@ public partial class Shell : Window
     [STAThread]
     public static int Main(string[] args)
     {
+        if(args is ["--command-host",var sessionId])return CommandSessions.RunHost(sessionId);
+        if (args is ["--supervised-web"])
+            return SupervisedWeb.Run();
+        if(args is ["--restart-after",var previous] && int.TryParse(previous,out int previousId) && previousId!=Environment.ProcessId){
+            try{using var process=System.Diagnostics.Process.GetProcessById(previousId);if(!process.WaitForExit(30000))return 1;}
+            catch(ArgumentException){}
+            args=[];
+        }
+
         var app = new Application();
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/Scrollbars.xaml",UriKind.Relative)});
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri("/LocDex;component/src/UI/PopupStyles.xaml",UriKind.Relative)});
 #if FLOW_TEST
+        if(args.Contains("--task-scope-check"))return CheckTaskScope();
+        if(args is ["--live-conversation-check",var conversationRoot])return CheckLiveWorkflow(app,conversationRoot,true);
+        if(args is ["--complete-workflow-check",var workflowRoot])return CheckCompleteWorkflow(app,workflowRoot);
+        if(args is ["--forty-job-check",var stressRoot])return CheckFortyJobs(app,stressRoot);
+        if(args is ["--live-workflow-check",var liveRoot])return CheckLiveWorkflow(app,liveRoot);
         if(args.Contains("--desktop-fixture"))return ComputerCheck.Fixture(app);
         if(args.Contains("--project-tools-check"))return CheckProjectTools(app);
         if(args.Contains("--update-card-check"))return CheckUpdateCards(app);
@@ -122,6 +139,10 @@ public partial class Shell : Window
         if(args.Contains("--git-check"))return Task.Run(GitChecks).GetAwaiter().GetResult();
         if(args.Contains("--followup-check"))return CheckFollowUps(app);
         if(args.Contains("--conversation-task-check"))return Task.Run(CheckConversationTasks).GetAwaiter().GetResult();
+        if(args is ["--basalt-release-check",var fixture])return CheckBasaltReleaseInstall(fixture).GetAwaiter().GetResult();
+        if(args.Contains("--basalt-active-check"))return CheckActiveBasalt(app);
+        if(args.Contains("--basalt-swap-check"))return CheckBasaltSwap().GetAwaiter().GetResult();
+        if(args.Contains("--backend-version-check"))return CheckBackendVersions(app);
         if(args.Contains("--upgrade-check"))return CheckUpgrade(app);
         if(args.Contains("--engine-check"))return CheckEngines(app);
         if(args.Contains("--memory-check"))return Task.Run(CheckLocalRecall).GetAwaiter().GetResult();
@@ -152,6 +173,7 @@ public partial class Shell : Window
             window.Loaded+=async(_,_)=>{
                 tray.Visible=true;
                 _=window.CheckGitHubAtStartup();
+                _=window.CheckBasaltRelease();
                 if(workspaceDir==WorkspaceHome){
                     window.ApplySetupFolders(AppContext.BaseDirectory);
                     await window.ImportSetupSelections();
@@ -503,6 +525,7 @@ public partial class Shell : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
+        if(updatingBasalt){e.Cancel=true;return;}
         if(transferringWorkspace){e.Cancel=true;desktop.Notice(this,"Wait for the workspace transfer to finish.","Workspace");}
         else if(espSaving){e.Cancel=true;desktop.Notice(this,"Wait for the ESP change to finish before closing LocDex.","ESP");}
         else if(stoppingEngine){e.Cancel=true;desktop.Notice(this,"Wait for Stop AI to finish before closing LocDex.","Stop AI");}

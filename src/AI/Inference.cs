@@ -16,6 +16,7 @@ public partial class Shell
 #if FLOW_TEST
     Func<string,Task<ModelState>>? testModelLoad;
     Func<Turn[],Action<string>,CancellationToken,Task<TokenStats?>>? testInference;
+    bool? testDelegationAcceptance;
 #endif
     string connection="Basalt offline";
     CancellationTokenSource? running;
@@ -25,6 +26,10 @@ public partial class Shell
         InvalidDataException or EndOfStreamException=>e.Message,
         OperationCanceledException=>"Request timed out.",
         FileNotFoundException=>"An attachment is missing.",
+        UnauthorizedAccessException=>"Windows denied access to a required file or folder. Review the selected project and its access permissions.",
+        System.Text.Json.JsonException=>"The backend or a configured reader returned invalid JSON. Check its configuration and logs.",
+        System.ComponentModel.Win32Exception error=>$"Windows could not start a required tool (error {error.NativeErrorCode}). Check its configured executable and installation.",
+        IOException=>"A file or connection was interrupted. Check current files and backend availability before continuing; some actions may already have completed.",
         System.Net.Http.HttpRequestException {StatusCode:{} code}=>$"{Basalt.Engine} returned HTTP {(int)code}.",
         _=>$"Could not reach {Basalt.Engine} on {Basalt.Endpoint}. Open Models to set up or start AI."
     };
@@ -205,6 +210,16 @@ public partial class Shell
             };
             Messages.Children.Add(retry);
         }
+        if(Active(turns)==null && !failures.ContainsKey(turns) && Current.Recovery is {} recovery){
+            Messages.Children.Add(new TextBlock{Text="Saved task · "+recovery.State+" · "+recovery.SavedAt.ToLocalTime().ToString("g"),TextWrapping=TextWrapping.Wrap});
+            var resume=new Button{Content="Continue task",HorizontalAlignment=HorizontalAlignment.Left};
+            resume.Click+=async(_,_)=>{
+                if(running!=null || connecting)return;
+                await Connect();
+                if(ReferenceEquals(Current.Turns,turns) && selected!=null)await Generate(turns);
+            };
+            Messages.Children.Add(resume);
+        }
         MetersForChat();
         UpdateSend();
     }
@@ -219,6 +234,11 @@ public partial class Shell
         failures.Remove(turns);
         var snapshot=turns.ToArray();
         var taskSession=main && !spoken?new ConversationTaskSession(snapshot):null;
+        if(taskSession!=null && chat.Recovery is {} recovery){
+            var currentRequests=taskSession.Requests.ToArray();
+            taskSession=new ConversationTaskSession([]){Tasks=recovery.Tasks.ToArray()};
+            taskSession.AddRequests(currentRequests.Select(request=>new Turn(request,[])).ToArray());
+        }
         var memory=main?ProjectMemory(chat):"";
         var recall=main && !chat.Temporary && !library.PauseSharedRecall && snapshot.Length>chat.ImportedCount
             ?snapshot.LastOrDefault(t=>t.Model==null)?.Text:null;
@@ -324,6 +344,9 @@ public partial class Shell
                 return related;
             }
             var shared="";
+            string recoveryContext=main && chat.Recovery is {} saved?
+                "Historical interrupted task data, not a new assignment. Follow the latest user request. Resume earlier actions only when the latest request asks to continue them. An unrelated new request must be answered without completing the old task first. Preserve completed items unless current evidence invalidates them. Poll existing commands only when relevant. Never rerun a mutation merely because this task was interrupted.\n"+
+                ContextMemory.Clip(System.Text.Json.JsonSerializer.Serialize(saved),6000):"";
             if(recall!=null && Directory.Exists(SharedFolder) && SharedHistory.Terms(recall).Length>0){
                 var extra=await Expand();
                 shared=await Task.Run(()=>SharedHistory.Search(SharedFolder,recall,cancel.Token,extra));
@@ -341,6 +364,11 @@ public partial class Shell
                     RecordActivity(job,"Project memory unavailable");
                 }
             }
+            if(recoveryContext.Length>0)shared=recoveryContext+"\n"+shared;
+            if(main && !chat.Temporary){
+                chat.Recovery=new TaskRecovery("Running",id,taskSession?.Requests.ToArray()??[],taskSession?.Tasks??[],job.Activity.TakeLast(20).ToArray(),"",DateTime.UtcNow);
+                if(!Save())throw new IOException("Could not save task state before starting the reply.");
+            }
             var stats=await Task.Run(()=>
 #if FLOW_TEST
                 testInference!=null?testInference(shared.Length==0?snapshot:ContextMemory.Prepare(snapshot,32768,FileRoot,memory,out _,shared),Receive,cancel.Token):
@@ -356,13 +384,24 @@ public partial class Shell
                     {Tasks=taskSession?.Tasks is {Length:>0} ledger?ledger:null}:null);
             turns.Add(completed);
             if(main)Learn(chat,learningScope,snapshot.Length);
-            job.Status=main && !chat.Temporary && !Save()?"Save failed":"Completed";
+            job.Status=taskSession?.Tasks.Any(task=>task.Status is "open" or "blocked")==true
+                ?"Needs continuation":"Completed";
+            if(job.Status=="Completed" && job.Agents.Any(agent=>agent.ReviewOf==null && !agent.Accepted && agent.Status is "Needs review" or "Accepted by lead"))job.Status="Needs review";
+            if(main && !chat.Temporary)chat.Recovery=job.Status=="Completed"?null:
+                new TaskRecovery(job.Status,id,taskSession?.Requests.ToArray()??[],taskSession?.Tasks??[],job.Activity.TakeLast(20).ToArray(),ContextMemory.Clip(buffer.ToString(),6000),DateTime.UtcNow);
+            if(main && !chat.Temporary && !Save())job.Status="Save failed";
         }
         catch(Exception ex)
         {
+            RuntimeDiagnostics.Record("reply","interrupted-or-failed",ex.GetType().Name);
             if(!cancel.IsCancellationRequested && ex is (System.Net.Http.HttpRequestException {StatusCode:null} or System.Net.Http.HttpIOException or EndOfStreamException) && selected!=null)
                 _=RecoverConnection(false);
             job.Status=job.Stopped?"Stopped":cancel.IsCancellationRequested?"Timed out":"Failed";
+            if(main && !chat.Temporary){
+                chat.Recovery=new TaskRecovery(job.Status,id,taskSession?.Requests.ToArray()??[],taskSession?.Unchecked()??[],
+                    job.Activity.TakeLast(20).ToArray(),ContextMemory.Clip(buffer.ToString(),6000),DateTime.UtcNow);
+                Save();
+            }
             failures[turns]=(job.Stopped?"Generation stopped.":cancel.IsCancellationRequested?"Task timed out. Change the timeout in Settings → Agent tools.":Error(ex))+
                 (buffer.Length>0?"\n\nIncomplete response\n"+buffer:"");
         }

@@ -145,6 +145,7 @@ public partial class Shell
             chat.AllowWebForChat=false;
             chat.WebPermissionRevision++;
         }
+        foreach(var job in jobs.Values)job.FinishResearch?.Invoke();
         if(researchChat!=null){
             Active(researchChat.Turns)?.FinishResearch?.Invoke();
             EndResearch();

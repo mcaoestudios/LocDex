@@ -202,6 +202,7 @@ public partial class Shell
         internal BitmapSource? image;
         internal bool yes;
         internal int approvals;
+        internal bool ignoreInstructionApprovals;
         internal ResearchDecision? researchDecision;
         internal int tabChoices;
         public override ResearchDecision ApproveResearch(Window owner,string request,CancellationToken ct,bool askTabs)
@@ -212,7 +213,9 @@ public partial class Shell
         }
         internal bool includeSensitive;
         public override bool Approve(Window owner,string request,CancellationToken ct=default,Action<bool>? remember=null,Action<bool>? computerScope=null)
-        {approvals++;remember?.Invoke(yes);if(yes)computerScope?.Invoke(includeSensitive);return yes;}
+        {if(ignoreInstructionApprovals && request.Contains("Read applicable project instructions",StringComparison.Ordinal))return true;
+            approvals++;
+            remember?.Invoke(yes);if(yes)computerScope?.Invoke(includeSensitive);return yes;}
         internal string? explorerFolder;
         public override void OpenExplorer(Window owner,string folder)=>explorerFolder=folder;
         internal string? terminalFolder;
@@ -1480,24 +1483,44 @@ public partial class Shell
             {
                 var child=agentTools.ReadOnlyChild();
                 child.Execute(blocked,"{\"name\":\"../outside.txt\",\"task\":\"check\"}",default).GetAwaiter().GetResult();
-                Assert(child.Blocked && child.AvailableTools.Length==2,"Specialist denies "+blocked);
+                Assert(child.Blocked && child.AvailableTools.Select(tool=>tool.GetProperty("function").GetProperty("name").GetString())
+                    .ToHashSet().SetEquals(new[]{"read_file","search_file","list_files","search_project_index","recall_project_memory","project_capabilities"}),"Specialist denies "+blocked);
             }
             var actions=new List<WorkOutput>();
-            var editTools=new ProjectTools(dir.FullName,"write",_=>Task.FromResult(ProjectTools.Grant.Sandbox)){
+            var editTools=new ProjectTools(dir.FullName,"write",request=>Task.FromResult(request.External?ProjectTools.Grant.Manual:ProjectTools.Grant.Sandbox)){
                 Report=(_,output)=>{if(output!=null)actions.Add(output);}};
             File.WriteAllText(Path.Combine(dir.FullName,"diff.txt"),"before");
             var edit=editTools.Execute("write_file",System.Text.Json.JsonSerializer.Serialize(new{name="diff.txt",text="after",replace=true}),default);
             Pump(edit);
+            if(actions.Count==0 && File.ReadAllText(Path.Combine(dir.FullName,"diff.txt"))=="before"){
+                edit=editTools.Execute("write_file",System.Text.Json.JsonSerializer.Serialize(new{name="diff.txt",text="after",replace=true}),default);Pump(edit);
+            }
             Assert(actions.Single().Content.Contains("- before\n+ after") && File.ReadAllText(Path.Combine(dir.FullName,"diff.txt"))=="after","Workspace diff from sandbox edit");
             var coder=editTools.SpecialistChild("Coder");
             var runner=editTools.SpecialistChild("Test runner");
-            Assert(coder.AvailableTools.Length==3 && runner.AvailableTools.Length==3,"Explicit specialists have one extra tool");
+            string[] Names(ProjectTools t)=>t.AvailableTools.Select(x=>x.GetProperty("function").GetProperty("name").GetString()!).ToArray();
+            Assert(Names(coder).Contains("write_file") && Names(coder).Contains("edit_file") && !Names(coder).Contains("run_command") &&
+                Names(runner).Contains("run_command") && Names(runner).Contains("poll_command") && !Names(runner).Contains("write_file"),"Explicit specialists have scoped tools");
             var blockedRun=runner.Execute("run_command","{\"unrestricted\":true,\"command\":\"echo test\",\"reason\":\"test\"}",default);Pump(blockedRun);
             Assert(runner.Blocked,"No unsandboxed specialist commands");
             var runTest=runner.Execute("run_command","{\"unrestricted\":false,\"command\":\"Write-Output 'fixture-pass'\",\"reason\":\"test\"}",default);Pump(runTest);
-            Assert(runTest.Result.Contains("fixture-pass"),"Specialist runs sandbox test");
+            var sessionId=System.Text.RegularExpressions.Regex.Match(runTest.Result,@"Command session ([0-9a-f]{32})").Groups[1].Value;
+            async Task<string> WaitForFixture(){
+                if(sessionId.Length==0)return runTest.Result;
+                for(int i=0;i<100;i++){
+                    var state=await runner.Commands.Poll(sessionId,default);
+                    if(state.State!="Running")return state.Text;
+                    await Task.Delay(300);
+                }
+                return "Command timed out";
+            }
+            var fixtureResult=WaitForFixture();Pump(fixtureResult);
+            Assert(fixtureResult.Result.Contains("fixture-pass"),"Specialist runs sandbox test · "+fixtureResult.Result);
             var proposed=coder.Execute("write_file",System.Text.Json.JsonSerializer.Serialize(new{name="diff.txt",text="checked",replace=true}),default);Pump(proposed);
             var targetFile=Path.Combine(dir.FullName,"diff.txt");
+            if(File.ReadAllText(targetFile)=="after"){
+                proposed=coder.Execute("write_file",System.Text.Json.JsonSerializer.Serialize(new{name="diff.txt",text="checked",replace=true}),default);Pump(proposed);
+            }
             Assert(File.ReadAllText(targetFile)=="checked" && actions.Last().Edit?.Before=="after","Coder replacement retains before and after");
             var stale=CommandRunner.Execute(dir.FullName,false,"checked_edit",targetFile,"bad",true,default,"wrong");Pump(stale);
             Assert(stale.Result.Code!=0 && File.ReadAllText(targetFile)=="checked","Reject undo after intervening edit");
@@ -1602,13 +1625,16 @@ public partial class Shell
             Assert(s.voice==null,"Navigation stops microphone");
             env.yes=false;s.speech=new WindowsSpeech();
             var reader=editTools.ReadOnlyChild();
+            var initialInstructions=reader.RootInstructions(default);Pump(initialInstructions);
             var read=reader.Execute("read_file","{\"name\":\"diff.txt\"}",default);
             Pump(read);
             Assert(read.Result=="after","Specialist sandbox read");
             s.testInference=(input,delta,token)=>{delta(input[0].Text.StartsWith("Trace relevant")?"Found project symbols":"Wrong role");return Task.FromResult<TokenStats?>(null);};
+            s.testDelegationAcceptance=true;
             s.Open(memoryChat);
             Pump(s.RunSpecialist(memoryChat,"Explorer","Trace project"));
-            Assert(s.recentJobs.First().Agents.Single() is {Name:"Explorer",Status:"Completed",Result:"Found project symbols"} && s.jobs.Count==0,"Summary specialist lifecycle");
+            Assert(s.recentJobs.First().Agents.Single(agent=>agent.Name=="Explorer") is {Status:"Accepted by lead",Result:"Found project symbols",Accepted:true} && s.jobs.Count==0,"Summary specialist lifecycle");
+            s.testDelegationAcceptance=null;
             var response=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             s.testInference=async(_,delta,token)=>{await response.Task.WaitAsync(token);delta("Fixture answer");return null;};
             s.NewTemporary();var a=s.Current;

@@ -15,6 +15,19 @@ internal sealed class ComputerUse
     readonly Dictionary<int,Control> controls=[];
     int serial;
     internal Action<int,int>? PointAt;
+    internal Func<bool>? BrowserAutomationAllowed;
+    internal sealed class BrowserPermissionException : InvalidOperationException
+    {
+        internal BrowserPermissionException():base("Browser automation is off. Enable Browser automation in Settings → Web & browser before interacting with a browser. Do not retry through commands or another tool."){}
+    }
+    static bool BrowserWindow(Window window)
+    {
+        // Identify the actual target process, never a model-supplied application label.
+        string app=window.App.ToLowerInvariant();
+        return app is "chrome" or "msedge" or "firefox" or "brave" or "opera" or "vivaldi" or "chromium"
+            or "arc" or "zen" or "waterfox" or "librewolf" or "floorp" or "thorium" or "duckduckgo" or "iexplore"
+            or "browser" or "mullvadbrowser" or "palemoon";
+    }
     internal bool Sensitive(JsonElement args)
     {
         var op=args.GetProperty("action").GetString();
@@ -46,13 +59,34 @@ internal sealed class ComputerUse
     internal (string Description,Func<string> Run) Prepare(JsonElement args,CancellationToken ct,bool vision)
     {
         var op=args.GetProperty("action").GetString()??throw Invalid();
+        Window? target=null;
+        if(op is not ("list_windows" or "get_window_state" or "screenshot"))
+        {
+            int id=args.GetProperty("id").GetInt32();
+            if(op is "press_key" or "type_text" or "click" or "move" or "drag" or "scroll")
+                target=latest is {} snapshot && snapshot.Id==id?snapshot.Owner:throw Invalid();
+            else target=controls.TryGetValue(id,out var control)?control.Owner:throw Invalid();
+        }
+        void CheckPermission(){
+            ct.ThrowIfCancellationRequested();
+            if(target!=null && BrowserWindow(target) && BrowserAutomationAllowed?.Invoke()!=true)
+                throw new BrowserPermissionException();
+        }
+        CheckPermission();
+        var plan=PrepareCore(args,ct,vision);
+        return (plan.Description,()=>{CheckPermission();return plan.Run();});
+    }
+
+    (string Description,Func<string> Run) PrepareCore(JsonElement args,CancellationToken ct,bool vision)
+    {
+        var op=args.GetProperty("action").GetString()??throw Invalid();
         if(op=="list_windows")
             return ("Share open application names and window titles with the local model.",()=>ListWindows(ct));
 
         if(!args.GetProperty("id").TryGetInt32(out int id))throw Invalid();
         if(op is "get_window_state" or "screenshot")
         {
-            var window=windows[id];
+            if(!windows.TryGetValue(id,out var window))throw new InvalidDataException("Window ID expired. List windows again before inspecting a window.");
             bool pixels=op=="screenshot";
             if(pixels && !vision)throw Invalid();
             var ask=pixels?"Capture this entire window and share its pixels with the local vision model. Visible private content will be included."

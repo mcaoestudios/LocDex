@@ -26,7 +26,13 @@ internal static partial class Basalt
                 var content=packet.RootElement.GetProperty("messages")[0].GetProperty("content");
                 if(content.ValueKind==JsonValueKind.String && content.ValueEquals(AuditGuidance))
                 {
-                    const string audit="{\"newTasks\":[],\"checks\":[]}";
+                    string data=packet.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()??"{}";
+                    using var auditInput=JsonDocument.Parse(data);
+                    string existing=auditInput.RootElement.GetProperty("existing").GetString()??"";
+                    string draft=auditInput.RootElement.GetProperty("draft").GetString()??"";
+                    var checks=System.Text.RegularExpressions.Regex.Matches(existing,@"#(\d+) \((?:open|blocked)\)")
+                        .Select(match=>new{id=int.Parse(match.Groups[1].Value),status="done",evidence="answer: "+draft}).ToArray();
+                    string audit=JsonSerializer.Serialize(new{newTasks=Array.Empty<object>(),checks});
                     string chunk=JsonSerializer.Serialize(new {choices=new[]{new {finish_reason="stop",delta=new {content=audit}}}});
                     return new(HttpStatusCode.OK){Content=new StringContent("data: "+chunk+"\n\ndata: [DONE]\n\n")};
                 }
@@ -102,7 +108,12 @@ public partial class Shell
             Console.WriteLine("PASS "+name);
         }
         async Task Until(Func<bool> ready){
-            while(!ready())await Task.Delay(20,limit.Token);
+            try{while(!ready())await Task.Delay(20,limit.Token);}
+            catch(OperationCanceledException){
+                Console.WriteLine($"Fixture timeout: requests={server.Calls.Count}, active={jobs.Count}, recent={string.Join(",",recentJobs.Take(3).Select(j=>j.Status))}");
+                foreach(var job in jobs.Values.Concat(recentJobs.Take(2)))Console.WriteLine($"Fixture job {job.Status}: {string.Join(" | ",job.Activity.TakeLast(3))}");
+                throw;
+            }
         }
         Button Get(DependencyObject root,string name)=>Nodes<Button>(root).FirstOrDefault(b=>
             Equals(b.ToolTip,name) || Equals(b.Content,name) || Nodes<TextBlock>(b).Any(t=>t.Text==name))
@@ -120,7 +131,12 @@ public partial class Shell
         void PressEnter(TextBox box)=>box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
             PresentationSource.FromVisual(box),0,Key.Enter){RoutedEvent=Keyboard.PreviewKeyDownEvent});
         async Task<ReplyStream> Call(int index,List<Turn> turns){
-            await Until(()=>server.Calls.Count>index && Active(turns)?.Reply.Text=="partial");
+            try{await Until(()=>server.Calls.Count>index && Active(turns)?.Reply.Text=="partial");}
+            catch(OperationCanceledException){
+                Console.WriteLine($"Fixture wait {index}: requests={server.Calls.Count}, active={Active(turns)?.Status??"none"}, reply={Active(turns)?.Reply.Text??"none"}");
+                if(failures.TryGetValue(turns,out var failure))Console.WriteLine("Fixture failure: "+failure);
+                throw;
+            }
             return server.Calls.ElementAt(index);
         }
         Start(true);
@@ -243,7 +259,8 @@ public partial class Shell
         var toolEnd=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int executions=0;
         string? reviewIntent=null;
-        var tools=new ProjectTools(Path.GetDirectoryName(storage)!,"Check",_=>Task.FromResult(ProjectTools.Grant.Denied)){
+        var tools=new ProjectTools(Path.GetDirectoryName(storage)!,"Check",r=>Task.FromResult(
+            r.Description.StartsWith("Read applicable project instructions",StringComparison.Ordinal)?ProjectTools.Grant.Manual:ProjectTools.Grant.Denied)){
             OnSteer=text=>reviewIntent=text,
             Consult=async (_,_,ct)=>{executions++;toolStart.SetResult();await toolEnd.Task.WaitAsync(ct);return "result fixture";}
         };

@@ -16,7 +16,7 @@ public partial class Shell
                !SameLocation(Path.GetFileName(p.Program),"basalt.exe"))return null;
             string root=EngineSetup.Root(p.Program);
             var parent=Directory.GetParent(root);
-            var version=EngineSetup.VersionOf(root,"Basalt");
+            var version=Version.TryParse(p.InstalledVersion,out var installed)?installed:EngineSetup.VersionOf(root,"Basalt");
             var folder=Path.TrimEndingDirectorySeparator(p.InstallFolder);
             var relative=Path.GetRelativePath(root,p.Config);
             if(parent!=null && version!=null && SameLocation(parent.Name,"Basalt") &&

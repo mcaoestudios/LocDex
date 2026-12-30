@@ -24,6 +24,11 @@ Troubleshooting covers occupied ports, missing dependencies, invalid profiles an
 
 LocDex checks newer Basalt version folders for the same relative profile and loopback port. Review the updated paths in Models before launching a changed configuration. The model menu and visible monitor refresh from the running server. Pending profiles show a separate count until approved.
 
+LocDex checks for stable Basalt releases at startup and shows an update card at the bottom-right. **Install Basalt update** stops the idle Basalt server, verifies and installs the release, migrates its profile, and restarts Basalt and LocDex. The active installation path stays the same. It preserves model files, user profiles and preferences, and keeps exactly one previous installation for rollback. The next update replaces that rollback copy. If installation or startup fails, LocDex restores the previous engine and settings. An interrupted update is recovered when LocDex opens again.
+## Prepared agent integration
+
+The next build includes the [agent workflow integration](INTEGRATION.md), with source retrieval, durable-memory connections, lead-owned specialist acceptance, command hosts and context recovery. These changes await compilation and user validation. PTY support remains deferred. The optional shared supervisor and external integrations are separately configured.
+
 ## Model server controls
 
 For an external server, choose the red **Stop AI** button and review the server details before confirming. Wait for active and queued work to finish. Stopping disconnects other clients and clears the live cache. Choose **Start AI** to run the server through LocDex.

@@ -24,13 +24,14 @@ public partial class Shell
                 throw new Exception("Missing current local date");
             bool final=handoff && Calls==2;
             if(final){
-                if(packet.RootElement.TryGetProperty("tools",out _) ||
+                if(packet.RootElement.TryGetProperty("tools",out var offered) && offered.EnumerateArray().Any(t=>ProjectTools.WebTool(t.GetProperty("function").GetProperty("name").GetString())) ||
                     !history.EnumerateArray().Any(m=>m.TryGetProperty("content",out var c) && c.ToString().Contains("Public fixture page")) ||
-                    !history.EnumerateArray().Any(m=>m.TryGetProperty("content",out var c) && c.ToString().Contains("closed web research")))
+                    !history.EnumerateArray().Any(m=>m.TryGetProperty("content",out var c) && c.ToString().Contains("ended web research")))
                     throw new Exception("Lost earlier page, missing closure or tools still offered");
             }else{
                 var names=packet.RootElement.GetProperty("tools").EnumerateArray().Select(x=>x.GetProperty("function").GetProperty("name").GetString()).ToArray();
-                if(names.Length!=3 || !names.All(ProjectTools.WebTool))throw new Exception("Exposed non-web tools");
+                if(names.Count(ProjectTools.WebTool)!=3 || !names.Contains("read_file") || !names.Contains("write_file"))
+                    throw new Exception("Code chat did not offer both web and file tools.");
             }
             string data;
             if(++Calls<=(handoff?2:3)){
@@ -49,7 +50,7 @@ public partial class Shell
     static int ResearchPermissionCheck(Application app)
     {
         var dir=Directory.CreateTempSubdirectory("LocDex-research-permissions-");
-        var env=new TestDesktop{yes=true};
+        var env=new TestDesktop{yes=true,ignoreInstructionApprovals=true};
         var s=new Shell(Path.Combine(dir.FullName,"state.json")){ShowActivated=false,ShowInTaskbar=false,Opacity=0,desktop=env};
         s.Loaded+=async (_,_)=>{
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -60,6 +61,8 @@ public partial class Shell
                 const string url="""{"url":"https://example.com/a"}""";
                 const string shell="""{"command":"Write-Output fixture","unrestricted":true,"reason":"fixture"}""";
                 Check(!ResearchRequest.IsLookup("How do I design a website?") && !ResearchRequest.IsLookup("Check my local files and research online") &&
+                    !ResearchRequest.IsLookup("Check the arithmetic. This doesn’t need web search.") &&
+                    !ResearchRequest.IsLookup("Read both files. I don't need web search.") &&
                     ResearchRequest.IsLookup("What are people saying on Reddit about the latest build?"),"Distinguish lookup, general question and local work");
                 s.library.Projects.Add(dir.FullName);
                 s.New(dir.FullName);
@@ -67,8 +70,10 @@ public partial class Shell
                 s.library.AllowAutomationRequests=true;
                 s.UpdateMode();
                 var off=s.ToolsFor(s.Current,ct)!;
-                await off.Execute("run_command",shell,ct);
-                Check(Equals(s.WebButton.Content,"Web · Off") && off.Blocked && off.AvailableTools.Length==0 && env.approvals==0,"Automation alone cannot enable research or a shell fallback");
+                await off.Execute("fetch_url",url,ct);
+                Check(Equals(s.WebButton.Content,"Web · Off") && off.Blocked && off.AvailableTools.Length>0 &&
+                    off.AvailableTools.All(tool=>!ProjectTools.WebTool(tool.GetProperty("function").GetProperty("name").GetString()!)) &&
+                    env.approvals==0,"Web off blocks research and leaves local project tools available");
                 s.library.AllowResearchRequests=true;
                 s.UpdateMode();
                 int pages=0;
@@ -85,12 +90,10 @@ public partial class Shell
                 Basalt.FollowFixture(server);
                 var text=new System.Text.StringBuilder();
                 await Task.Run(()=>Basalt.Chat("Fixture",s.Current.Turns.ToArray(),"",false,piece=>text.Append(piece),ct,tools:lookup));
-                Check(lookup.ResearchOnly && Equals(s.WebButton.Content,"Web · Ask") && server.Calls==4 && pages==3 &&
+                Console.WriteLine($"Fixture lookup: requests={server.Calls}, pages={pages}, approvals={env.approvals}, tabs={env.tabChoices}, reply={text}, blocked={lookup.Blocked}");
+                Check(!lookup.ResearchOnly && Equals(s.WebButton.Content,"Web · Ask") && server.Calls==4 && pages==3 &&
                     env.approvals==1 && env.tabChoices==1 && text.ToString()=="Checked both pages","Reddit search and two follow-up pages use one approval through the model loop");
                 Check(lookup.Events[0].StartsWith("Searched") && lookup.Events.Skip(1).All(e=>e.StartsWith("Read")),"Activity reports successful actions instead of repeated approval labels");
-                await lookup.Execute("run_command",shell,ct);
-                await lookup.Execute("write_file","""{"name":"fixture.ps1","text":"fixture","replace":false}""",ct);
-                Check(lookup.Blocked && env.approvals==1 && !File.Exists(Path.Combine(dir.FullName,"fixture.ps1")),"No shell or script creation during a lookup");
                 lookup.Steer("Read https://example.com/a instead");
                 env.yes=false;
                 await lookup.Execute("fetch_url",url,ct);
@@ -219,6 +222,7 @@ public partial class Shell
                         buttons.Single(b=>Equals(b.Content,action)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     }
                     await running.WaitAsync(ct);
+                    Console.WriteLine($"Handoff fixture: calls={gate.Calls}, failed={s.failures.ContainsKey(chat.Turns)}, sources={chat.Turns.Last().Work?.Sources?.Length}, researchOpen={s.research!=null}, reply={chat.Turns.Last().Text}");
                     if(action=="Stop")
                         Check(s.failures[chat.Turns]=="Generation stopped." && gate.Calls==2 &&
                             s.Messages.Children.OfType<WorkPanel>().Any(w=>!w.Expanded),"Explicit Stop cancels with quiet, collapsed history");

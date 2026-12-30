@@ -6,7 +6,7 @@
     <ApplicationIcon>Assets\LocDex.ico</ApplicationIcon>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.25.4</Version>
+    <Version>0.25.11</Version>
     <Product>LocDex</Product>
     <Company>LocDex</Company>
     <Description>Local AI desktop workspace</Description>
@@ -21,6 +21,7 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <None Update="Assets\favicon.ico" CopyToPublishDirectory="PreserveNewest" />
     <None Update="scripts\Install-Sandbox.ps1" TargetPath="Install-Sandbox.ps1" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="scripts\LocDexJobLoop.mjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" GeneratePathProperty="true" ExcludeAssets="all" />
     <None Include="$(PkgYellowDogMan_RRNoise_NET)/runtimes/win-x64/native/rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" />

@@ -1,4 +1,7 @@
-#define ProductVersion GetVersionNumbersString(SourcePath + "\..\bin\public\LocDex.exe")
+#ifndef PublishDirectory
+#define PublishDirectory SourcePath + "\..\bin\public"
+#endif
+#define ProductVersion GetVersionNumbersString(PublishDirectory + "\LocDex.exe")
 [Setup]
 SourceDir=..
 AppId=LocDex.Windows.Desktop
@@ -44,8 +47,8 @@ WelcomeLabel1=Welcome to LocDex
 WelcomeLabel2=Install, update or repair your lightweight desktop workspace for local AI.
 [Files]
 Source: "Assets\SetupPanel.png"; Flags: dontcopy
-Source: "bin\public\*"; Excludes: "*.xml,*.pdb,ggml-base.en-q5_1.bin"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "bin\public\Assets\ggml-base.en-q5_1.bin"; DestDir: "{app}\Assets"; Flags: ignoreversion solidbreak
+Source: "{#PublishDirectory}\*"; Excludes: "*.xml,*.pdb,ggml-base.en-q5_1.bin"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDirectory}\Assets\ggml-base.en-q5_1.bin"; DestDir: "{app}\Assets"; Flags: ignoreversion solidbreak
 
 #ifndef TestSetup
 [Tasks]

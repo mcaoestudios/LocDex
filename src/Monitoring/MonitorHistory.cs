@@ -18,7 +18,7 @@ public partial class Shell
             complete++;todayOk++;
             if(job.Agents.Count==0 && job.Turns.LastOrDefault()?.Stats is {} stats)
                 sessionTokens+=(long)stats.Prompt+stats.Generated;
-        }else{failed++;todayFailed++;}
+        }else if(job.Status is "Failed" or "Timed out" or "Save failed"){failed++;todayFailed++;}
     }
     void SessionMetrics(Dictionary<string,string> values){
         CheckDay();

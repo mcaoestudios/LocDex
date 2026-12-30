@@ -78,6 +78,18 @@ public record ConversationTaskReview(ConversationTaskProposal[] NewTasks,Convers
         return count==names.Length;
     }
 
+    // Models sometimes add an explanatory note to a row. Ignore only these
+    // descriptive fields; required members and duplicate keys remain strict.
+    static bool RowMembers(JsonElement obj,params string[] required){
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var property in obj.EnumerateObject()){
+            if(!seen.Add(property.Name))return false;
+            if(required.Contains(property.Name,StringComparer.Ordinal))continue;
+            if(property.Name is not ("explanation" or "note") || property.Value.ValueKind!=JsonValueKind.String)return false;
+        }
+        return required.All(seen.Contains);
+    }
+
     static bool TryArray(JsonElement obj,string name,out JsonElement array)
     {
         array=default;
@@ -106,7 +118,7 @@ public record ConversationTaskReview(ConversationTaskProposal[] NewTasks,Convers
         foreach(JsonElement item in array.EnumerateArray())
         {
             if(item.ValueKind!=JsonValueKind.Object)return false;
-            if(!KnownMembers(item,"requirement","status","evidence"))return false;
+            if(!RowMembers(item,"requirement","status","evidence"))return false;
             if(!Text(item,"requirement",out string requirement))return false;
             if(!Text(item,"status",out string status)||!Allowed(status))return false;
             if(!Text(item,"evidence",out string evidence))return false;
@@ -126,7 +138,7 @@ public record ConversationTaskReview(ConversationTaskProposal[] NewTasks,Convers
         foreach(JsonElement item in array.EnumerateArray())
         {
             if(item.ValueKind!=JsonValueKind.Object)return false;
-            if(!KnownMembers(item,"id","status","evidence"))return false;
+            if(!RowMembers(item,"id","status","evidence"))return false;
             if(!item.TryGetProperty("id",out JsonElement idElement))return false;
             if(idElement.ValueKind!=JsonValueKind.Number)return false;
             if(!idElement.TryGetInt32(out int id)||id<=0)return false;

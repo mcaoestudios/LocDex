@@ -8,7 +8,9 @@
 
 LocDex is a lightweight Windows app for local AI, coding, voice and Computer Use. Pick up an entire conversation or select the few messages that explain a decision. Your original chat stays available for reference.
 
-**175 MiB download** · **133 MiB RAM in our idle window test** · **8 local voices** · **No ChatGPT or Claude subscription required**
+**8 local voices** · **No ChatGPT or Claude subscription required**
+
+Previous release measurements recorded a 175 MiB download and 133 MiB idle RAM. The [prepared agent integration](docs/INTEGRATION.md) is unbuilt and its resource use has not been measured.
 
 Read old chats, organise projects and dictate a draft before you load a language model. LocDex runs natively on Windows. Your model runs separately through [Basalt](https://github.com/jesdga95/basalt) or [Strata](https://github.com/Niko1221/Strata) and needs additional RAM or VRAM. [See how we measured memory and CPU use](docs/ARCHITECTURE.md#idle-memory-and-cpu).
 

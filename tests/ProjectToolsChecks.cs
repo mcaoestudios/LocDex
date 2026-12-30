@@ -23,7 +23,9 @@ public partial class Shell
             try{
                 var folder=root.CreateSubdirectory("src");
                 var tools=new ProjectTools(root.FullName,"list files",r=>Task.FromResult(
+                    r.Description.StartsWith("Read applicable project instructions",StringComparison.Ordinal)?ProjectTools.Grant.Manual:
                     r.Tool=="list_files" && !r.External?ProjectTools.Grant.Sandbox:ProjectTools.Grant.Denied));
+                await tools.RootInstructions(ct);
                 async Task<string[]> List(int? offset=null){
                     var args=offset==null?"""{"name":"src"}""":JsonSerializer.Serialize(new{name="src",offset});
                     var output=await tools.Execute("list_files",args,ct);
@@ -46,8 +48,10 @@ public partial class Shell
                 var page=await List();
                 Check(page.Length==751 && page[^1].Contains("offset=750") &&
                     page[..^1].Concat(await List(750)).SequenceEqual(names),"Continuation returns every remaining file exactly once");
-                await tools.Execute("list_files","""{"offset":-1}""",ct);
-                Check(tools.Blocked,"Negative offset rejected");
+                var invalidOffset=await tools.Execute("list_files","""{"offset":-1}""",ct);
+                Check(!tools.Blocked && invalidOffset.Contains("nonnegative"),"Invalid offset returns a correctable validation error");
+                var emptyRoot=await tools.Execute("list_files","""{"name":""}""",ct);
+                Check(!tools.Blocked && emptyRoot.Contains("src"),"Empty list name uses the authorized project root");
                 var longNames=root.CreateSubdirectory("long");
                 for(int i=0;i<510;i++)File.WriteAllText(Path.Combine(longNames.FullName,$"{i:D3}"+new string('a',135)),"");
                 var first=await tools.Execute("list_files","""{"name":"long"}""",ct);

@@ -21,6 +21,8 @@ public partial class Shell
         public WorkPanel? Work;
         public Action? FinishResearch;
         public string Status="Running";
+        public string? ReviewOf;
+        public Dictionary<string,string> ReviewFiles=new(StringComparer.OrdinalIgnoreCase);
         public string Label=>Chat.Title+(Turns==Chat.Turns?"":" · Side chat");
         public readonly List<string> Activity=[];
         public readonly List<WorkOutput> Outputs=[];
@@ -93,6 +95,13 @@ public partial class Shell
         running=jobs.Values.FirstOrDefault()?.Cancel;
         if(!job.Chat.Temporary)
         {
+            foreach(var agent in job.Agents){
+                var saved=job.Chat.Activity.Agents.FirstOrDefault(item=>item.Id==agent.Id);
+                if(saved!=null && saved.Revision>agent.Revision)continue;
+                job.Chat.Activity.Agents.RemoveAll(item=>item.Id==agent.Id);
+                job.Chat.Activity.Agents.Add(agent);
+            }
+            Save();
             CountSessionJob(job);
             recentJobs.Insert(0,job);
             if(recentJobs.Count>20)recentJobs.RemoveAt(20);
@@ -168,7 +177,7 @@ public partial class Shell
         RefreshPopout(chat);
         StatusChanged();NotifyJob(job);
         try{await job.Return.Task.WaitAsync(ct);}
-        finally{job.Return=null;job.Status="Running";StatusChanged();RefreshPopout(chat);}
+        finally{job.Return=null;if(!ct.IsCancellationRequested)job.Status="Running";StatusChanged();RefreshPopout(chat);}
     }
 
     void CancelAll()
